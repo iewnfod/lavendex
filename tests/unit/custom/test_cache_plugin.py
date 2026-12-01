@@ -64,18 +64,12 @@ class TestCacheKey(CustomTestEnv):
     def test_query_lang_page_plugins_change_key(self):
         base = make_search_mock("foo")
         self.assertNotEqual(cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("bar")))
-        self.assertNotEqual(
-            cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", lang="zh-CN"))
-        )
-        self.assertNotEqual(
-            cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", pageno=2))
-        )
+        self.assertNotEqual(cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", lang="zh-CN")))
+        self.assertNotEqual(cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", pageno=2)))
         self.assertNotEqual(
             cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", user_plugins=("x",)))
         )
-        self.assertNotEqual(
-            cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", safesearch=2))
-        )
+        self.assertNotEqual(cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", safesearch=2)))
         self.assertNotEqual(
             cache_plugin.cache_key(base), cache_plugin.cache_key(make_search_mock("foo", time_range="week"))
         )
@@ -86,7 +80,9 @@ class TestSnapshotRestore(CustomTestEnv):
     @staticmethod
     def filled_container() -> ResultContainer:
         container = ResultContainer()
-        result = MainResult(template='default.html', title='T', content='C', url='https://example.com/a', engine=TEST_ENGINE)
+        result = MainResult(
+            template='default.html', title='T', content='C', url='https://example.com/a', engine=TEST_ENGINE
+        )
         container.extend(TEST_ENGINE, [result])
         container.suggestions.add('foo bar')
         container.corrections.add('fooo')
@@ -144,9 +140,7 @@ class TestPluginFlow(CustomTestEnv):
 
     def store_payload(self, search, container: ResultContainer) -> None:
         key = cache_plugin.cache_key(search)
-        blob = pickle.dumps(
-            cache_plugin.snapshot_container(container), protocol=pickle.HIGHEST_PROTOCOL
-        )
+        blob = pickle.dumps(cache_plugin.snapshot_container(container), protocol=pickle.HIGHEST_PROTOCOL)
         self.backend.set(key, blob, ttl=60)
 
     def test_pre_search_hit_returns_false_and_restores(self):
@@ -176,8 +170,14 @@ class TestPluginFlow(CustomTestEnv):
         search = make_search_mock("foo")
         with self.app.test_request_context('/search?q=foo'):
             self.plugin.pre_search(None, search)  # sets MISS + key
-            search.result_container.extend(TEST_ENGINE, [MainResult(
-                template='default.html', title='T', content='C', url='https://example.com/a', engine=TEST_ENGINE)])
+            search.result_container.extend(
+                TEST_ENGINE,
+                [
+                    MainResult(
+                        template='default.html', title='T', content='C', url='https://example.com/a', engine=TEST_ENGINE
+                    )
+                ],
+            )
             self.plugin.post_search(None, search)
 
         key = cache_plugin.cache_key(search)
@@ -192,8 +192,13 @@ class TestPluginFlow(CustomTestEnv):
         with self.app.test_request_context('/search?q=foo'):
             self.plugin.pre_search(None, search)
             results = [
-                MainResult(template='default.html', title='T' * 500, content='C' * 500,
-                           url=f'https://example.com/{i}', engine=TEST_ENGINE)
+                MainResult(
+                    template='default.html',
+                    title='T' * 500,
+                    content='C' * 500,
+                    url=f'https://example.com/{i}',
+                    engine=TEST_ENGINE,
+                )
                 for i in range(20)
             ]
             search.result_container.extend(TEST_ENGINE, results)

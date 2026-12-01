@@ -520,9 +520,12 @@ class SXNGPlugin(Plugin):
         if cfg.CFG["oidc"].get("token_auth") == "post":
             form["client_secret"] = str(cfg.CFG["oidc"].get("client_secret") or "")
         else:
-            headers["Authorization"] = "Basic " + base64.b64encode(
-                f"{cfg.CFG['oidc']['client_id']}:{cfg.CFG['oidc'].get('client_secret') or ''}".encode()
-            ).decode()
+            headers["Authorization"] = (
+                "Basic "
+                + base64.b64encode(
+                    f"{cfg.CFG['oidc']['client_id']}:{cfg.CFG['oidc'].get('client_secret') or ''}".encode()
+                ).decode()
+            )
         try:
             tok = _http_json("POST", str(meta["token_endpoint"]), data=form, headers=headers, form=True)
         except urllib.error.HTTPError as exc:
@@ -670,7 +673,7 @@ class SXNGPlugin(Plugin):
                 for form_key in list(flask.request.form):
                     if not form_key.startswith("present:"):
                         continue
-                    sub = form_key[len("present:"):]
+                    sub = form_key[len("present:") :]
                     if not sub:
                         continue
                     enabled = flask.request.form.get(f"rights:{sub}", "") == "on"

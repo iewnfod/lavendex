@@ -23,16 +23,14 @@ class TestCfg(CustomTestEnv):
         self.assertEqual(c["authz"]["admins"], [])
 
     def test_toml_overrides_defaults(self):
-        self.write_cfg(
-            """
+        self.write_cfg("""
             [cache]
             ttl_secs = 900
             enabled = false
 
             [oidc]
             issuer = "https://sso.example.com/"
-            """
-        )
+            """)
         c = cfg.CFG
         self.assertFalse(c["cache"]["enabled"])
         self.assertEqual(c["cache"]["ttl_secs"], 900)

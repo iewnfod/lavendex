@@ -8,7 +8,6 @@ __all__ = ["oidc_i18n", "webapp_render"]
 import sys
 from typing import Any
 
-
 _I18N: dict[str, dict[str, str]] = {
     # UI strings of the fork that have no upstream translations: upstream
     # SearXNG has no login system, so msgids like "Login"/"Logout" do not

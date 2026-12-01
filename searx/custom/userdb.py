@@ -85,7 +85,9 @@ class UserDB(SQLiteAppl):
     def get_user(self, sub: str) -> dict[str, Any] | None:
         """Return the user record of ``sub`` or ``None`` if unknown."""
 
-        row = self.DB.execute("SELECT sub, email, name, first_seen, last_login, token_rights, prefs FROM users WHERE sub = ?", (sub,)).fetchone()
+        row = self.DB.execute(
+            "SELECT sub, email, name, first_seen, last_login, token_rights, prefs FROM users WHERE sub = ?", (sub,)
+        ).fetchone()
         return self._row_to_user(row)
 
     def list_users(self) -> list[dict[str, Any]]:
