@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+{#-
+
+  Fork template override (searx/custom/templates/simple/base.html)
+
+  This file SHADOWS upstream's searx/templates/simple/base.html through the
+  Jinja ChoiceLoader (see searx.custom.install) -- the upstream file itself is
+  never modified.  On upstream merges, diff this file against the new upstream
+  base.html and re-apply the fork patches if upstream moved (see FORK.md).
+
+  Fork patches on top of upstream:
+
+  1. inject custom.css / site-names.js (runtime asset route) / custom.js
+  2. show the "oauth=denied" hint in the error box (searx.custom.oidc_plugin)
+  3. point the favicon links at the fork's img/custom-favicon.png
+  4. footer layout: .footer-left wrapper, nav#links_on_top moved into the
+     footer (DOM the custom.css depends on) and OIDC login/logout buttons
+
+-#}
+<html class="no-js theme-{{ preferences.get_value('simple_style') or 'auto' }} center-alignment-{{ preferences.get_value('center_alignment') and 'yes' or 'no' }}" lang="{{ locale_rfc5646 }}" {% if rtl %} dir="rtl"{% endif %}>
+<head>
+  <meta charset="UTF-8">
+  <meta name="endpoint" content="{{ endpoint }}">
+  <meta name="description" content="SearXNG — a privacy-respecting, open metasearch engine">
+  <meta name="keywords" content="SearXNG, search, search engine, metasearch, meta search">
+  <meta name="generator" content="searxng/{{ searxng_version }}">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noarchive">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}{{ instance_name }}</title>
+  <script type="module" src="{{ url_for('static', filename='sxng-core.min.js') }}" client_settings="{{ client_settings }}"></script>
+  {% block meta %}{% endblock %}
+  {% if rtl %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='sxng-rtl.min.css') }}" type="text/css" media="screen">
+  {% else %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='sxng-ltr.min.css') }}" type="text/css" media="screen">
+  {% endif %}
+  <noscript>
+    <link rel="stylesheet" href="{{ url_for('static', filename='sxng-noscript.min.css') }}" type="text/css">
+  </noscript>
+  {% if get_setting('server.limiter') or get_setting('server.public_instance') %}
+  <link rel="stylesheet" href="{{ url_for('client_token', token=link_token) }}" type="text/css">
+  {% endif %}
+  {% block head %}
+  <link title="{{ instance_name }}" type="application/opensearchdescription+xml" rel="search" href="{{ opensearch_url }}">
+  {% endblock %}
+  {#- fork patch 1: custom stylesheet, site names (runtime asset), custom JS -#}
+  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=8" type="text/css">
+  <script src="{{ url_for('custom_assets', filename='site-names.js') }}?v=4"></script>
+  <script src="{{ url_for('static', filename='custom.js') }}?v=7"></script>
+  {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
+  <link rel="icon" href="{{ url_for('static', filename='img/custom-favicon.png') }}" sizes="any">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/custom-favicon.png') }}">
+  <link rel="manifest" href="{{ url_for('manifest') }}" />
+</head>
+<body class="{{ endpoint }}_endpoint" >
+  <main id="main_{{  self._TemplateReference__context.name|replace("simple/", "")|replace(".html", "") }}" class="{{body_class}}">
+    {#- fork patch 2: also surface the "oauth=denied" login hint in the error box -#}
+    {% if errors or request.args.get('oauth') == 'denied' %}
+        <div class="dialog-error" role="alert">
+            <a href="#" class="close" aria-label="close" title="close">×</a>
+            <ul>
+            {% for message in errors %}
+                <li>{{ message }}</li>
+            {% endfor %}
+            {% if request.args.get('oauth') == 'denied' %}
+                <li>{{ _('Signed in, but this account is not allowed to use token-protected engines.') }}</li>
+            {% endif %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% block header %}
+    {% endblock %}
+    {% block content %}
+    {% endblock %}
+  </main>
+  {#- fork patch 4: footer layout the custom.css relies on (nav moved into
+      footer, .footer-left wrapper) plus the OIDC login/logout buttons -#}
+  <footer>
+    <div class="footer-left">
+    <p>
+    {{ _('Powered by') }} <a href="{{ url_for('info', pagename='about') }}">SearXNG</a> - {{ searxng_version }} — {{ _('a privacy-respecting, open metasearch engine') }}<br>
+        <a href="{{ searxng_git_url }}">{{ _('Source code') }}</a>
+        | <a href="{{ get_setting('brand.issue_url') }}">{{ _('Issue tracker') }}</a>
+        {% if enable_metrics %}| <a href="{{ url_for('stats') }}">{{ _('Engine stats') }}</a>{% endif %}
+        {% if get_setting('brand.public_instances') %}
+        | <a href="{{ get_setting('brand.public_instances') }}">{{ _('Public instances') }}</a>
+        {% endif %}
+        {% if get_setting('general.privacypolicy_url') %}
+        | <a href="{{ get_setting('general.privacypolicy_url') }}">{{ _('Privacy policy') }}</a>
+        {% endif %}
+        {% if get_setting('general.contact_url') %}
+        | <a href="{{ get_setting('general.contact_url') }}">{{ _('Contact instance maintainer') }}</a>
+        {% endif %}
+        {% for title, link in get_setting('brand.custom.links').items() %}
+        | <a href="{{ link }}">{{ _(title) }}</a>
+        {% endfor %}
+    </p>
+    </div>
+    <nav id="links_on_top">
+      {%- from 'simple/icons.html' import icon_big -%}
+      {%- block linkto_about -%}
+        <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">{{ icon_big('information-circle') }}<span>{{ _('About') }}</span></a>
+      {%- endblock -%}
+      {%- block linkto_donate -%}
+        {%- if donation_url -%}
+        <a href="{{ donation_url }}" class="link_on_top_donate">{{ icon_big('heart') }}<span>{{ _('Donate') }}</span></a>
+        {%- endif -%}
+      {%- endblock -%}
+      {%- block linkto_preferences -%}
+        {%- if request.args.get('preferences') -%}
+          <a href="{{ url_for('preferences') }}?preferences={{ request.args.get('preferences') }}&preferences_preview_only=true" class="link_on_top_preferences">{{ icon_big('settings') }}<span>{{ _('Preferences') }}</span></a>
+        {%- else -%}
+          <a href="{{ url_for('preferences') }}" class="link_on_top_preferences">{{ icon_big('settings') }}<span>{{ _('Preferences') }}</span></a>
+        {%- endif -%}
+      {%- endblock -%}
+      {#- OIDC login (searx.custom.oidc_plugin) -#}
+      {%- if oidc_user and oidc_logout_url -%}
+        <a href="{{ oidc_logout_url }}" class="link_on_top_logout">{{ icon_big('person') }}<span>{{ _('Logout') }}{% if oidc_user.name %} · {{ oidc_user.name }}{% endif %}</span></a>
+      {%- elif oidc_login_url -%}
+        <a href="{{ oidc_login_url }}" class="link_on_top_login">{{ icon_big('person') }}<span>{{ _('Login') }}</span></a>
+      {%- endif -%}
+    </nav>
+  </footer>
+</body>
+</html>
