@@ -2,9 +2,10 @@
 
 ## Logo artwork
 
-The lavender illustration used in the Lavendex logo
+The lavender illustration and wordmark used in the Lavendex logo
 (`searx/static/themes/simple/img/search-logo.png`,
-`searx/static/themes/simple/img/custom-logo.png`) is derived from:
+`searx/static/themes/simple/img/custom-wordmark.png`,
+`searx/static/themes/simple/img/custom-logo.png`) are derived from:
 
 > "Purple elegant hand drawn lavender collection"
 > https://www.vecteezy.com/vector-art/55788854-purple-elegant-hand-drawn-lavender-collection

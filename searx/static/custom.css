@@ -323,7 +323,8 @@ footer #links_on_top a span {
   background-image: url("/static/themes/simple/img/search-logo.png?v=2") !important;
 }
 
-/* ---------- results-page top-left logo: flower icon ---------- */
+/* ---------- results-page top-left logo: wordmark on wide screens,
+   lavender sprig on narrow screens ---------- */
 #search_logo {
   background: url("/static/themes/simple/img/custom-logo.png?v=2") center / contain no-repeat;
   min-width: 2.2rem;
@@ -335,6 +336,17 @@ footer #links_on_top a span {
 /* ---------- smaller #search_logo icon ---------- */
 #search_logo {
   background-size: 2.6rem !important;
+}
+
+/* wide screens: swap the sprig for the plain wordmark */
+@media (min-width: 50em) {
+  #search_header {
+    grid-template-columns: 9rem 1fr;
+  }
+  #search_logo {
+    background: url("/static/themes/simple/img/custom-wordmark.png?v=2") center / contain no-repeat;
+    background-size: auto 1.7rem !important;
+  }
 }
 
 /* ============================================================
