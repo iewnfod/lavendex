@@ -1107,19 +1107,23 @@ img.logo {
   white-space: nowrap;
 }
 
-/* header: big avatar above name/e-mail (Google account menu style) */
+/* header: avatar on the left, name/e-mail vertically centered next to it
+   (Google account menu style) */
 #account_box .account_header {
-  padding: .2rem .4rem .8rem;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .2rem .4rem .9rem;
   border-bottom: 1px solid var(--color-result-border, rgba(0, 0, 0, .08));
   margin-bottom: .5rem;
 }
 #account_box .account_avatar_big {
+  flex: none;
   display: block;
   width: 56px;
   height: 56px;
   border-radius: 50%;
   overflow: hidden;
-  margin-bottom: .5rem;
   background: var(--color-btn-background, #A892C7);
   color: var(--color-btn-font, #fff);
 }
@@ -1132,6 +1136,9 @@ img.logo {
 #account_box .account_avatar_big .avatar_letter {
   font-size: 1.5rem;
 }
+#account_box .account_meta {
+  min-width: 0;              /* allow the ellipsis on long names/e-mails */
+}
 #account_box .account_name {
   margin: 0 .2rem .1rem;
   font-weight: 600;
@@ -1140,7 +1147,7 @@ img.logo {
   text-overflow: ellipsis;
 }
 #account_box .account_email {
-  margin: 0;
+  margin: 0 .2rem;
   opacity: .65;
   font-size: .85rem;
   max-width: 15rem;
