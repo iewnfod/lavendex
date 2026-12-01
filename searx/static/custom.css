@@ -337,11 +337,6 @@ footer #links_on_top a span {
   background-size: 2.6rem !important;
 }
 
-/* nudge icon down: its optical center sits high */
-#search_logo {
-  background-position: center 75% !important;
-}
-
 /* ============================================================
    v5: mobile layout fixes
    ============================================================ */
