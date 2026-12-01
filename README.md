@@ -6,7 +6,9 @@ The changes in this fork will not be committed to upstream, and there is no rela
 ## Fork Changes
 
 ### Customized Theme
-![lavendex](./docs/assets/lavendex/front.png)
+| Light | Dark |
+| ----- | ---- |
+| ![lavendex light](./docs/assets/lavendex/front_light.png) | ![lavendex dark](./docs/assets/lavendex/front_dark.png) |
 
 ### Search Result Cache
 
