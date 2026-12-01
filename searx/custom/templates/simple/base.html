@@ -140,9 +140,8 @@
         <a href="{{ searxng_git_url }}">源代码</a>
         | <a href="https://github.com/searxng/searxng">上游源代码</a>
         | <a href="{{ url_for('info', pagename='privacypolicy') }}">隐私政策</a>
-        {%- block linkto_about -%}
-        | <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">关于</a>
-        {%- endblock -%}
+        {% block linkto_about %}| <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">关于</a>
+        {% endblock %}
     </p>
     </div>
     <nav id="links_on_top">
