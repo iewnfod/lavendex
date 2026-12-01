@@ -122,22 +122,12 @@
   <footer>
     <div class="footer-left">
     <p>
-    {{ _('Powered by') }} <a href="{{ url_for('info', pagename='about') }}">SearXNG</a><br>
-        <a href="{{ searxng_git_url }}">{{ _('Source code') }}</a>
-        | <a href="{{ get_setting('brand.issue_url') }}">{{ _('Issue tracker') }}</a>
-        {% if enable_metrics %}| <a href="{{ url_for('stats') }}">{{ _('Engine stats') }}</a>{% endif %}
-        {% if get_setting('brand.public_instances') %}
-        | <a href="{{ get_setting('brand.public_instances') }}">{{ _('Public instances') }}</a>
-        {% endif %}
+    功能来自 {{ instance_name }} - 由 <a href="{{ url_for('info', pagename='about') }}">SearXNG</a> 驱动<br>
+        <a href="{{ searxng_git_url }}">源代码</a>
+        | <a href="https://github.com/searxng/searxng">上游源代码</a>
         {% if get_setting('general.privacypolicy_url') %}
-        | <a href="{{ get_setting('general.privacypolicy_url') }}">{{ _('Privacy policy') }}</a>
+        | <a href="{{ get_setting('general.privacypolicy_url') }}">隐私政策</a>
         {% endif %}
-        {% if get_setting('general.contact_url') %}
-        | <a href="{{ get_setting('general.contact_url') }}">{{ _('Contact instance maintainer') }}</a>
-        {% endif %}
-        {% for title, link in get_setting('brand.custom.links').items() %}
-        | <a href="{{ link }}">{{ _(title) }}</a>
-        {% endfor %}
     </p>
     </div>
     <nav id="links_on_top">
