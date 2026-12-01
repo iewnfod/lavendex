@@ -28,6 +28,12 @@ issuer = ""                # e.g. "https://sso.example.com" (no trailing slash)
 client_id = ""
 client_secret = ""         # better: env OIDC_CLIENT_SECRET
 redirect_uri = ""          # empty -> https://<current host>/oauth/callback
+post_logout_redirect_uri = ""  # empty -> redirect_uri (the URI the SSO sends you
+                           # back to after its logout screen; Casdoor & friends
+                           # only accept URIs registered on the client, and the
+                           # login callback is the one URI guaranteed to be
+                           # registered -- the fork routes the logout return
+                           # trip home by itself)
 scopes = ["openid", "profile", "email"]
 token_auth = "basic"       # "basic" (HTTP basic) or "post" (secret in the form)
 

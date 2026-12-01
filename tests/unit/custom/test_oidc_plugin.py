@@ -2,6 +2,9 @@
 # pylint: disable=missing-module-docstring,disable=missing-class-docstring,invalid-name
 
 import flask
+import urllib.parse
+
+import flask_babel
 
 from searx import favicons
 from searx.locales import locales_initialize
@@ -142,6 +145,104 @@ class TestValidateTokenPatch(CustomTestEnv):
         prefs = fresh_prefs()
         with self.app.test_request_context('/'):
             self.assertTrue(prefs.validate_token(EngineDouble()))
+
+
+class TestLogout(CustomTestEnv):
+    """RP-initiated logout: the end-session redirect and its return trip."""
+
+    END_SESSION = "https://sso.example.com/api/logout"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.app = flask.Flask(__name__)
+        self.app.secret_key = "test"
+        flask_babel.Babel(self.app)  # _callback/_error use gettext()
+        plugin = object.__new__(op.SXNGPlugin)  # pylint: disable=no-value-for-parameter
+        plugin.init(self.app)
+        # pretend discovery succeeded: /logout only reads the cached document
+        op.META["end_session_endpoint"] = self.END_SESSION
+
+    def tearDown(self) -> None:
+        op.META.clear()
+        from searx.preferences import Preferences
+
+        Preferences.validate_token = op._orig_validate_token
+        Preferences.save = op._orig_preferences_save
+        Preferences.parse_dict = op._orig_parse_dict
+        Preferences.parse_form = op._orig_parse_form
+        super().tearDown()
+
+    def _logout_query(self, base_url: str | None = None) -> dict:
+        """GET /oauth/logout and return the query of the end-session redirect."""
+        with self.app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["oidc_user"] = {"sub": "s", "exp": 9999999999}
+            resp = client.get("/oauth/logout", base_url=base_url)
+            self.assertEqual(resp.status_code, 302)
+            loc = urllib.parse.urlsplit(resp.headers["Location"])
+            self.assertEqual(f"{loc.scheme}://{loc.netloc}{loc.path}", self.END_SESSION)
+            return urllib.parse.parse_qs(loc.query)
+
+    def test_logout_sends_registered_callback_uri(self):
+        # the login callback is what Casdoor & friends have registered
+        self.write_cfg(
+            '[oidc]\n'
+            'issuer = "https://sso.example.com"\n'
+            'client_id = "cid"\n'
+            'client_secret = "sec"\n'
+            'redirect_uri = "https://search.example.com/oauth/callback"\n'
+        )
+        query = self._logout_query()
+        self.assertEqual(query["post_logout_redirect_uri"], ["https://search.example.com/oauth/callback"])
+        self.assertEqual(query["client_id"], ["cid"])
+        self.assertEqual(query["state"], [op.LOGOUT_STATE])
+
+    def test_logout_derives_uri_when_unconfigured(self):
+        # no redirect_uri at all: fall back to the request's host (like _login)
+        self.write_cfg('[oidc]\nissuer = "https://sso.example.com"\nclient_id = "cid"\nclient_secret = "sec"\n')
+        query = self._logout_query(base_url="https://search2.example.com")
+        self.assertEqual(query["post_logout_redirect_uri"], ["https://search2.example.com/oauth/callback"])
+
+    def test_logout_explicit_post_logout_uri_wins(self):
+        self.write_cfg(
+            '[oidc]\n'
+            'issuer = "https://sso.example.com"\n'
+            'client_id = "cid"\n'
+            'client_secret = "sec"\n'
+            'redirect_uri = "https://search.example.com/oauth/callback"\n'
+            'post_logout_redirect_uri = "https://search.example.com/"\n'
+        )
+        query = self._logout_query()
+        self.assertEqual(query["post_logout_redirect_uri"], ["https://search.example.com/"])
+
+    def test_logout_without_end_session_goes_home(self):
+        op.META.clear()
+        with self.app.test_client() as client:
+            resp = client.get("/oauth/logout")
+            self.assertEqual(resp.status_code, 302)
+            self.assertEqual(resp.headers["Location"], "/")
+
+    def test_logout_clears_the_session(self):
+        self.write_cfg('[oidc]\nclient_id = "cid"\n')
+        with self.app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["oidc_user"] = {"sub": "s", "exp": 9999999999}
+            resp = client.get("/oauth/logout")
+            self.assertEqual(resp.status_code, 302)
+            # the follow-up request carries no user anymore
+            with client.session_transaction() as sess:
+                self.assertNotIn("oidc_user", sess)
+
+    def test_callback_recognizes_logout_return_trip(self):
+        with self.app.test_client() as client:
+            resp = client.get(f"/oauth/callback?state={op.LOGOUT_STATE}")
+            self.assertEqual(resp.status_code, 302)
+            self.assertEqual(resp.headers["Location"], "/")
+
+    def test_callback_without_marker_state_is_still_an_error(self):
+        with self.app.test_client() as client:
+            resp = client.get("/oauth/callback?state=something-else")
+            self.assertEqual(resp.status_code, 400)
 
 
 class TestPreferencesSync(CustomTestEnv):

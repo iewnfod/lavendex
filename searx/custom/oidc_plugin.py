@@ -75,6 +75,10 @@ from searx.custom.utils import oidc_i18n
 PLUGIN_ID = "oidcuser"
 HTTP_TIMEOUT = 10
 RIGHTS_CACHE_TTL = 60  # seconds; per-process cache of token rights
+LOGOUT_STATE = "sxng-loggedout"
+"""Marker ``state`` sent to the end-session endpoint and recognized back in
+``_callback``: it tells the RP-initiated-logout return trip (no code) apart
+from a login response whose session went missing."""
 
 log: logging.Logger = logging.getLogger(f"searx.custom.{PLUGIN_ID}")
 
@@ -443,6 +447,11 @@ class SXNGPlugin(Plugin):
         return flask.redirect(f"{meta['authorization_endpoint']}?{urllib.parse.urlencode(params)}")
 
     def _callback(self) -> Any:
+        # Return trip of the RP-initiated logout: the provider sends the
+        # browser back to the registered redirect URI with our marker state
+        # and without an authorization code.
+        if not flask.request.args.get("code") and flask.request.args.get("state") == LOGOUT_STATE:
+            return flask.redirect("/")
         flow = flask.session.pop("oidc_flow", None)
         state = flask.request.args.get("state", "")
         if not flow or not hmac.compare_digest(state, str(flow.get("state", ""))):
@@ -486,13 +495,17 @@ class SXNGPlugin(Plugin):
     def _logout(self) -> Any:
         flask.session.clear()
         end_session = (META or {}).get("end_session_endpoint")
-        if end_session:
-            params = {}
-            redirect_uri = cfg.CFG["oidc"].get("redirect_uri") or ""
-            if redirect_uri:
-                params["post_logout_redirect_uri"] = redirect_uri.rsplit("/oauth/", 1)[0] + "/"
-            return flask.redirect(f"{end_session}?{urllib.parse.urlencode(params)}" if params else end_session)
-        return flask.redirect("/")
+        if not end_session:
+            return flask.redirect("/")
+        params = {
+            "client_id": str(cfg.CFG["oidc"].get("client_id") or ""),
+            "post_logout_redirect_uri": self._post_logout_redirect_uri(),
+            "state": LOGOUT_STATE,
+        }
+        params = {k: v for k, v in params.items() if v}  # keep the redirect working with a partial config
+        if not params:
+            return flask.redirect(end_session)
+        return flask.redirect(f"{end_session}?{urllib.parse.urlencode(params)}")
 
     def _exchange(self, code: str, flow: dict[str, Any]) -> dict[str, Any]:
         meta = _discover()
@@ -530,6 +543,23 @@ class SXNGPlugin(Plugin):
 
     def _redirect_uri(self) -> str:
         return str(cfg.CFG["oidc"].get("redirect_uri") or "") or flask.url_for("oidc_callback", _external=True)
+
+    def _post_logout_redirect_uri(self) -> str:
+        """Where the provider sends the browser after its logout screen.
+
+        Providers validate ``post_logout_redirect_uri`` against the URIs
+        registered for the client -- Casdoor uses the application's redirect
+        URI list (the login one) with an exact path match.  The default
+        therefore re-uses the *login* callback URI: it is registered by
+        necessity, and :py:meth:`_callback` recognizes the return trip via
+        the marker ``state`` and sends the user to the home page.  Set
+        ``[oidc] post_logout_redirect_uri`` to land elsewhere (that URI has
+        to be registered with the provider, too).
+        """
+        configured = str(cfg.CFG["oidc"].get("post_logout_redirect_uri") or "")
+        if configured:
+            return configured
+        return self._redirect_uri()
 
     # -- preferences sync ----------------------------------------------------
 

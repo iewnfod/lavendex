@@ -56,6 +56,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "client_id": "",
         "client_secret": "",
         "redirect_uri": "",  # empty -> https://<current host>/oauth/callback
+        # empty -> the login redirect URI: providers such as Casdoor check
+        # post_logout_redirect_uri against the client's registered URIs
+        "post_logout_redirect_uri": "",
         "scopes": ["openid", "profile", "email"],
         "token_auth": "basic",  # "basic" (HTTP basic) or "post" (in the form)
     },

@@ -105,6 +105,15 @@ see §4).
 - `/oauth/login`, `/oauth/callback`, `/oauth/logout` — PKCE (S256), state,
   back-channel code exchange, identity from the provider's userinfo endpoint
   over TLS.  Works with any OIDC provider (endpoints via discovery).
+- **RP-initiated logout**: `/oauth/logout` clears the session, then sends the
+  browser to the provider's `end_session_endpoint` with `client_id` and
+  `post_logout_redirect_uri` — which providers validate against the client's
+  *registered* redirect URIs (Casdoor checks the application's redirect URI
+  list with an exact path match), so the default is the login callback URI,
+  the one URI guaranteed to be registered.  The provider's return trip is
+  recognized in `/oauth/callback` (marker `state`, no code) and routed home.
+  `[oidc] post_logout_redirect_uri` overrides the landing URI — then register
+  that URI with the provider, too.
 - The SSO's `sub` claim is the **unique key** of the user record
   (`searx/custom userdb`, SQLite).  No passwords, no user table to manage.
 - **Engine tokens**: a logged-in user with `token_rights` (per-user flag in
