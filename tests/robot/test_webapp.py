@@ -20,7 +20,14 @@ def test_404(browser):
 
 def test_about(browser):
     browser.visit(url)
-    browser.links.find_by_text('SearXNG').click()
+    # upstream base.html links the about page through the "SearXNG"
+    # powered-by link; the fork (Lavendex) rebranded that footer line into
+    # plain text, so fall back to the footer "about" info-page link.
+    brand_link = browser.links.find_by_text('SearXNG')
+    if brand_link.is_empty():
+        browser.find_by_xpath('//a[contains(@href, "/info/")][contains(@href, "about")]').first.click()
+    else:
+        brand_link.first.click()
     assert browser.is_text_present('Why use it?')
 
 
