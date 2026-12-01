@@ -17,6 +17,10 @@ This fork caches search results, with a default TTL of 30 minutes, to prevent re
 This fork allows you to use an OpenID Connect SSO as an external user system.
 In this way, users do not need to copy their settings across devices, and the instance maintainer does not need to distribute an `engine token` to allow others to use engines protected by it.
 
+### Website Name
+
+This fork uses [why-no-site-names](https://github.com/iewnfod/why-no-site-names) to get human readable site names instead of raw URLs.
+
 ## Deploy
 
 You may build the Docker container by yourself and set your instance settings. Here is an example config:

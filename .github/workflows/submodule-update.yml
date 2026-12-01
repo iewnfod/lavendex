@@ -1,0 +1,51 @@
+---
+name: Update why-no-site-names
+
+# yamllint disable-line rule:truthy
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 1 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update-submodule:
+    name: Update why-no-site-names submodule
+    runs-on: ubuntu-26.04-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: "false"
+          submodules: "true"
+
+      - name: Update submodule
+        run: |
+          git submodule update --init --remote searx/custom/vendor/why-no-site-names
+
+      - name: Commit and push
+        env:
+          GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+        run: |
+          set -eu
+
+          if git diff --quiet -- searx/custom/vendor/why-no-site-names; then
+            echo "submodule is up to date, nothing to do"
+            exit 0
+          fi
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          new_sha="$(git -C searx/custom/vendor/why-no-site-names rev-parse --short HEAD)"
+          git add searx/custom/vendor/why-no-site-names
+          git commit -m "chore(submodule): update why-no-site-names to ${new_sha}"
+
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:master
