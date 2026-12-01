@@ -338,13 +338,19 @@ footer #links_on_top a span {
   background-size: 2.6rem !important;
 }
 
-/* wide screens: swap the sprig for the plain wordmark */
+/* wide screens: swap the sprig for the full lavender wordmark.
+   Column math keeps the search column start identical to the old 3rem
+   icon layout (7rem padding + 3rem logo + 1.2rem gap = 11.2rem ->
+   1rem padding + 9rem logo + 1.2rem gap = 11.2rem), so #results stays
+   aligned with the left edge of the search box. */
 @media (min-width: 50em) {
   #search_header {
     grid-template-columns: 9rem 1fr;
+    padding-left: 1rem;
+    column-gap: 1.2rem;
   }
   #search_logo {
-    background: url("/static/themes/simple/img/custom-wordmark.png?v=2") center / contain no-repeat;
+    background: url("/static/themes/simple/img/search-logo.png?v=2") center / contain no-repeat;
     background-size: auto 1.7rem !important;
   }
 }
