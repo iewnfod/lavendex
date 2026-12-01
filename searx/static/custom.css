@@ -320,12 +320,12 @@ footer #links_on_top a span {
 
 /* ---------- index page keeps the wide Search logo ---------- */
 .index .title {
-  background-image: url("/static/themes/simple/img/search-logo.png") !important;
+  background-image: url("/static/themes/simple/img/search-logo.png?v=2") !important;
 }
 
 /* ---------- results-page top-left logo: flower icon ---------- */
 #search_logo {
-  background: url("/static/themes/simple/img/custom-logo.png") center / contain no-repeat;
+  background: url("/static/themes/simple/img/custom-logo.png?v=2") center / contain no-repeat;
   min-width: 2.2rem;
 }
 #search_logo svg {
@@ -851,7 +851,7 @@ button {
 
 /* preferences / about pages: wordmark logo (same art as the index page) */
 img.logo {
-  content: url("/static/themes/simple/img/search-logo.png");
+  content: url("/static/themes/simple/img/search-logo.png?v=2");
   height: 2.2rem;
   width: auto;
 }
@@ -1120,8 +1120,8 @@ img.logo {
 #account_box .account_avatar_big {
   flex: none;
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   overflow: hidden;
   background: var(--color-btn-background, #A892C7);
@@ -1134,7 +1134,7 @@ img.logo {
   display: block;
 }
 #account_box .account_avatar_big .avatar_letter {
-  font-size: 1.5rem;
+  font-size: 1.3rem;
 }
 #account_box .account_meta {
   min-width: 0;              /* allow the ellipsis on long names/e-mails */

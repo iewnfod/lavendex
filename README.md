@@ -66,6 +66,8 @@ general:
 ## 许可证与合规
 
 - 本项目与上游一致，采用 **AGPL-3.0-or-later**
+- **logo 素材不在 AGPL 范围内**：薰衣草插画来自 Vecteezy（Free License，
+  需署名），单独按其原许可授权，见 [NOTICE.md](./NOTICE.md)
 - 部署即触发 AGPL §13 的源码提供义务：**先 push、再部署**；footer 的
   "源代码"链接保持指向本仓库
 - 本实例的数据实践（登录记录、缓存、偏好）详见隐私政策页
