@@ -13,8 +13,9 @@
   1. inject custom.css / site-names.js (runtime asset route) / custom.js
   2. show the "oauth=denied" hint in the error box (searx.custom.oidc_plugin)
   3. point the favicon links at the fork's img/custom-favicon.png
-  4. footer layout: .footer-left wrapper, nav#links_on_top moved into the
-     footer (DOM the custom.css depends on) and OIDC login/logout buttons
+  4. footer layout: one line, .footer-left text + .footer-right links,
+     nav#links_on_top moved into the footer (DOM the custom.css depends on)
+     and OIDC login/logout buttons
 
 -#}
 <html class="no-js theme-{{ preferences.get_value('simple_style') or 'auto' }} center-alignment-{{ preferences.get_value('center_alignment') and 'yes' or 'no' }}" lang="{{ locale_rfc5646 }}" {% if rtl %} dir="rtl"{% endif %}>
@@ -46,7 +47,7 @@
   {% endblock %}
   {#- fork patch 1: custom stylesheet, site names (static asset, synced from
       the why-no-site-names submodule at build time), custom JS -#}
-  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=20" type="text/css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=21" type="text/css">
   <script src="{{ url_for('static', filename='site-names.js') }}?v=5"></script>
   <script src="{{ url_for('static', filename='custom.js') }}?v=8"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
@@ -139,17 +140,22 @@
     {% endblock %}
   </main>
   {#- fork patch 4: footer layout the custom.css relies on (nav moved into
-      footer, .footer-left wrapper) plus the OIDC login/logout buttons -#}
+      footer, .footer-left / .footer-right wrappers) -#}
   <footer>
     <div class="footer-left">
-    <p>
-    功能来自 Lavendex - 基于 SearXNG 开发<br>
+      <p>功能来自 Lavendex - 基于 SearXNG 开发</p>
+    </div>
+    <div class="footer-right">
+      <p>
         <a href="https://github.com/iewnfod/lavendex">源代码</a>
         | <a href="https://github.com/searxng/searxng">上游源代码</a>
-        | <a href="{{ url_for('info', pagename='privacypolicy') }}">隐私政策</a>
-        {% block linkto_about %}| <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">关于</a>
+        {%- if get_setting('general.contact_url') %}
+        | <a href="{{ get_setting('general.contact_url') }}">contact maintainer</a>
+        {%- endif %}
+        | <a href="{{ url_for('info', pagename='privacypolicy') }}">关于 Lavendex</a>
+        {% block linkto_about %}| <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">关于 SearXNG</a>
         {% endblock %}
-    </p>
+      </p>
     </div>
     <nav id="links_on_top">
       {%- block linkto_donate -%}

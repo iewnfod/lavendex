@@ -182,7 +182,7 @@ button.category_button.selected,
   box-shadow: var(--color-search-shadow);
 }
 
-/* ---------- footer: original content left, nav right ---------- */
+/* ---------- footer: one line, text left, links right ---------- */
 footer {
   display: flex;
   align-items: center;
@@ -195,7 +195,10 @@ footer {
 }
 footer .footer-left {
   flex: 1;
-  min-width: 260px;
+  min-width: 0;
+}
+footer .footer-right {
+  white-space: nowrap;
 }
 footer p { margin: 0; }
 
@@ -701,6 +704,10 @@ html, body {
   }
   footer .footer-left {
     min-width: 0;
+    width: 100%;
+  }
+  footer .footer-right {
+    white-space: normal;
     width: 100%;
   }
   footer #links_on_top {
