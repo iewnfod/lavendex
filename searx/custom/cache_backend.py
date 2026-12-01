@@ -33,7 +33,6 @@ __all__ = ["CacheBackend", "ValkeyBackend", "SQLiteBackend", "get_backend", "res
 import abc
 import logging
 from pathlib import Path
-from typing import Any
 
 from searx.custom import cfg
 

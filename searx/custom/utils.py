@@ -23,7 +23,8 @@ _I18N: dict[str, dict[str, str]] = {
         # admin page (custom_admin.html + the flash messages of
         # searx.custom.oidc_plugin.SXNGPlugin._admin)
         "User administration": "用户管理",
-        "Grant the \"engine token\" right to users who may use the token-protected search engines (the tokens themselves stay on the server).": "为允许使用受令牌保护的引擎的用户开启「引擎令牌」权限（令牌本身保存在服务器上）。",
+        "Grant the \"engine token\" right to users who may use the token-protected search engines "
+        "(the tokens themselves stay on the server).": "为允许使用受令牌保护的引擎的用户开启「引擎令牌」权限（令牌本身保存在服务器上）。",
         "Signed in as": "当前登录",
         "User": "用户",
         "Unique key (sub)": "唯一标识 (sub)",
@@ -61,7 +62,7 @@ def oidc_i18n(text: str) -> str:
         locale = get_locale()
     except Exception:  # pylint: disable=broad-exception-caught
         pass
-    lang = str(locale or "").replace("_", "-").split("-")[0]
+    lang = str(locale or "").replace("_", "-").split("-", maxsplit=1)[0]
     return _I18N.get(lang, {}).get(text, text)
 
 

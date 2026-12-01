@@ -153,7 +153,7 @@ app.secret_key = settings['server']['secret_key']
 # --- iex-custom: fork extension point (keep these lines on upstream merges) ---
 # modified 2026-12 by Iewnfod <https://github.com/iewnfod/searxng>: fork
 # integration of searx.custom (see FORK.md); no other upstream file is edited
-import searx.custom  # pylint: disable=ungrouped-imports
+import searx.custom  # pylint: disable=ungrouped-imports,wrong-import-position
 
 searx.custom.install(app)
 # --- end of fork extension point ---

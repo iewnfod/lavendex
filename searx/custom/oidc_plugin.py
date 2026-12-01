@@ -62,7 +62,7 @@ import urllib.parse
 import urllib.request
 from datetime import timedelta
 from html import escape as html_escape
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import flask
 from flask_babel import gettext
@@ -71,6 +71,9 @@ from searx.plugins import Plugin, PluginInfo
 from searx.preferences import Preferences
 from searx.custom import cfg
 from searx.custom.utils import oidc_i18n
+
+if TYPE_CHECKING:
+    from searx.custom import userdb
 
 PLUGIN_ID = "oidcuser"
 HTTP_TIMEOUT = 10
@@ -633,9 +636,8 @@ class SXNGPlugin(Plugin):
 
         # pylint: disable=import-outside-toplevel
         from searx.custom import userdb
-        from searx.custom import cache_backend
 
-        db = userdb.get_db()
+        user_db = userdb.get_db()
         message = ""
         error = ""
 
@@ -646,50 +648,19 @@ class SXNGPlugin(Plugin):
 
             action = flask.request.form.get("action", "")
             if action == "clear_cache":
-                backend = cache_backend.get_backend()
-                if backend is None:
-                    error = oidc_i18n("The search cache is not active.")
-                else:
-                    backend.clear()
-                    message = oidc_i18n("The search cache has been cleared.")
-                    log.info("oidc admin: cache cleared by sub=%s", user["sub"])
+                message, error = self._admin_action_clear_cache(user)
             elif action == "delete_user":
-                sub = flask.request.form.get("sub", "")
-                if not sub:
-                    error = oidc_i18n("Missing user key.")
-                elif sub == user["sub"]:
-                    error = oidc_i18n("You cannot delete your own account here.")
-                elif db.delete_user(sub):
-                    _rights_cache.pop(sub, None)
-                    message = oidc_i18n("The user record has been deleted.")
-                    log.info("oidc admin: user %s deleted by sub=%s", sub, user["sub"])
-                else:
-                    error = oidc_i18n("Unknown user.")
+                message, error = self._admin_action_delete_user(user, user_db)
             elif action == "save_rights":
-                db = userdb.get_db()
-                # every row carries a "present:<sub>" marker; unchecked
-                # checkboxes are absent from the form, so the rights are read
-                # from the form with a default of "off"
-                for form_key in list(flask.request.form):
-                    if not form_key.startswith("present:"):
-                        continue
-                    sub = form_key[len("present:") :]
-                    if not sub:
-                        continue
-                    enabled = flask.request.form.get(f"rights:{sub}", "") == "on"
-                    db.set_token_rights(sub, enabled)
-                # drop cached rights so they take effect immediately
-                _rights_cache.clear()
-                message = oidc_i18n("Engine token rights have been updated.")
-                log.info("oidc admin: token rights updated by sub=%s", user["sub"])
+                message, error = self._admin_action_save_rights(user, user_db)
 
-        db = userdb.get_db()
-        users = db.list_users()
+        user_db = userdb.get_db()
+        users = user_db.list_users()
 
-        def _fmt(ts: Any) -> str:
-            if not ts:
+        def _fmt(ts_val: Any) -> str:
+            if not ts_val:
                 return "—"
-            return time.strftime("%Y-%m-%d %H:%M", time.localtime(int(ts)))
+            return time.strftime("%Y-%m-%d %H:%M", time.localtime(int(ts_val)))
 
         view_users = [
             {
@@ -713,6 +684,49 @@ class SXNGPlugin(Plugin):
             error=error,
             csrf_token=_csrf_token(),
         )
+
+    def _admin_action_clear_cache(self, user: dict) -> tuple[str, str]:
+        """Handle the "clear_cache" action of the admin page; returns (message, error)."""
+        # pylint: disable=import-outside-toplevel
+        from searx.custom import cache_backend
+
+        backend = cache_backend.get_backend()
+        if backend is None:
+            return "", oidc_i18n("The search cache is not active.")
+        backend.clear()
+        log.info("oidc admin: cache cleared by sub=%s", user["sub"])
+        return oidc_i18n("The search cache has been cleared."), ""
+
+    def _admin_action_delete_user(self, user: dict, user_db: "userdb.UserDB") -> tuple[str, str]:
+        """Handle the "delete_user" action of the admin page; returns (message, error)."""
+        sub = flask.request.form.get("sub", "")
+        if not sub:
+            return "", oidc_i18n("Missing user key.")
+        if sub == user["sub"]:
+            return "", oidc_i18n("You cannot delete your own account here.")
+        if not user_db.delete_user(sub):
+            return "", oidc_i18n("Unknown user.")
+        _rights_cache.pop(sub, None)
+        log.info("oidc admin: user %s deleted by sub=%s", sub, user["sub"])
+        return oidc_i18n("The user record has been deleted."), ""
+
+    def _admin_action_save_rights(self, user: dict, user_db: "userdb.UserDB") -> tuple[str, str]:
+        """Handle the "save_rights" action of the admin page; returns (message, error)."""
+        # every row carries a "present:<sub>" marker; unchecked
+        # checkboxes are absent from the form, so the rights are read
+        # from the form with a default of "off"
+        for form_key in list(flask.request.form):
+            if not form_key.startswith("present:"):
+                continue
+            sub = form_key[len("present:") :]
+            if not sub:
+                continue
+            enabled = flask.request.form.get(f"rights:{sub}", "") == "on"
+            user_db.set_token_rights(sub, enabled)
+        # drop cached rights so they take effect immediately
+        _rights_cache.clear()
+        log.info("oidc admin: token rights updated by sub=%s", user["sub"])
+        return oidc_i18n("Engine token rights have been updated."), ""
 
     # -- error page ----------------------------------------------------------
 

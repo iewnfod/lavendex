@@ -163,7 +163,7 @@ def _install_info_pages() -> None:
                 self.toc.append("privacypolicy")
 
         page_set_cls.__init__ = init_with_fork_pages  # type: ignore[method-assign]
-        page_set_cls._fork_toc_patched = True  # type: ignore[attr-defined]
+        page_set_cls._fork_toc_patched = True  # type: ignore[attr-defined]  # pylint: disable=protected-access
 
     # If the singleton was already created before the patch (not the case in
     # the webapp, but be safe), register the page on it directly as well.

@@ -3,7 +3,7 @@
 
 import os
 
-from searx.custom import cache_backend, userdb
+from searx.custom import cache_backend
 
 from ._base import CustomTestEnv
 
@@ -47,7 +47,7 @@ class TestCacheBackend(CustomTestEnv):
         from searx.custom import cache_plugin
 
         plugin = cache_plugin.SXNGPlugin(PluginCfg(active=True))
-        self.assertIsNone(plugin._backend())
+        self.assertIsNone(plugin._backend())  # pylint: disable=protected-access
 
     def test_valkey_requested_but_unavailable(self):
         self.write_cfg('[cache]\nbackend = "valkey"')
