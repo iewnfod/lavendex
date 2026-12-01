@@ -21,7 +21,7 @@ In this way, users do not need to copy their settings across devices, and the in
 
 You may build the Docker container by yourself and set your instance settings. Here is an example config:
 
-* `local/settings.yml`
+* `settings.yml`
     ```yaml
     use_default_settings: true
 
@@ -41,7 +41,7 @@ You may build the Docker container by yourself and set your instance settings. H
         searx.custom.oidc_plugin.SXNGPlugin:
             active: true
     ```
-* `local/custom.toml`
+* `custom.toml`
     ```toml
     [oidc]
     issuer = "https://sso.example.com"
