@@ -1,0 +1,29 @@
+{#-
+
+  Fork template override (searx/custom/templates/simple/info.html)
+
+  This file SHADOWS upstream's searx/templates/simple/info.html through the
+  Jinja ChoiceLoader (see searx.custom.install).  It is identical to the
+  upstream file except that the footer "about" link is NOT hidden on info
+  pages (upstream clears the linkto_about block here -- the fork keeps the
+  link visible so the footer is the same on every page).
+
+  On upstream merges, diff this file against the new upstream info.html and
+  re-apply if upstream moved (see FORK.md).
+
+-#}
+{% extends 'simple/page_with_header.html' %}
+{% block title %}{{ active_page.title }} - {% endblock %}
+{% block linkto_donate %}{% endblock %}
+{% block content %}
+<ul class="tabs">
+{% for pagename, locale, page in all_pages %}
+  <li>
+    <a href="{{ url_for('info', pagename=pagename, locale=locale) }}" {% if pagename == active_pagename %}class="active"{% endif %}>{{page.title}}</a>
+  </li>
+{% endfor %}
+</ul>
+<div class="info-page {{pagename}}">
+  {{- active_page.html | safe -}}
+</div>
+{% endblock %}
