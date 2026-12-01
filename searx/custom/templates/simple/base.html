@@ -150,7 +150,7 @@
         <a href="https://github.com/iewnfod/lavendex">源代码</a>
         | <a href="https://github.com/searxng/searxng">上游源代码</a>
         {%- if get_setting('general.contact_url') %}
-        | <a href="{{ get_setting('general.contact_url') }}">contact maintainer</a>
+        | <a href="{{ get_setting('general.contact_url') }}">{{ oidc_i18n('Contact Maintainer') }}</a>
         {%- endif %}
         | <a href="{{ url_for('info', pagename='privacypolicy') }}">关于 Lavendex</a>
         {% block linkto_about %}| <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">关于 SearXNG</a>

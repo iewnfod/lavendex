@@ -20,6 +20,7 @@ _I18N: dict[str, dict[str, str]] = {
         "Preferences": "首选项",
         "Administration": "管理员设置",
         "Account": "账户",
+        "Contact Maintainer": "联系维护者",
         # admin page (custom_admin.html + the flash messages of
         # searx.custom.oidc_plugin.SXNGPlugin._admin)
         "User administration": "用户管理",
