@@ -73,6 +73,7 @@ def install(app: flask.Flask) -> None:
 
     _install_template_override(app)
     _install_asset_route(app)
+    _install_info_pages()
 
     log.info("searx.custom installed (template override dir: %s)", TEMPLATES_DIR)
 
@@ -114,3 +115,45 @@ def _install_asset_route(app: flask.Flask) -> None:
     from searx.custom import assets
 
     assets.install(app)
+
+
+def _install_info_pages() -> None:
+    """Add the fork's info pages to the online documentation.
+
+    The privacy statement lives in ``searx/infopage/<locale>/privacypolicy.md``
+    (new files -- upstream has no files with these names).  Registering the
+    page name in the TOC makes it show up in the navigation of the /info
+    pages ("about" section) and reachable at ``/info/<locale>/privacypolicy``;
+    no upstream file is modified.
+
+    The registration patches the ``InfoPageSet`` constructor instead of
+    touching the ``INFO_PAGES`` singleton directly: this function runs from
+    ``install()`` at webapp *import* time, while ``INFO_PAGES`` must be built
+    later -- its ``locales`` list is computed from ``LOCALE_NAMES``, which is
+    only populated by ``locales_initialize()`` inside ``webapp.init()``.
+    Building it too early would freeze an empty locale list and make every
+    info page 404.
+    """
+
+    # pylint: disable=import-outside-toplevel
+    from searx import infopage
+
+    page_set_cls = infopage.InfoPageSet
+    if not getattr(page_set_cls, "_fork_toc_patched", False):
+        original_init = page_set_cls.__init__
+
+        def init_with_fork_pages(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+            original_init(self, *args, **kwargs)
+            if "privacypolicy" not in self.toc:
+                self.toc.append("privacypolicy")
+
+        page_set_cls.__init__ = init_with_fork_pages  # type: ignore[method-assign]
+        page_set_cls._fork_toc_patched = True  # type: ignore[attr-defined]
+
+    # If the singleton was already created before the patch (not the case in
+    # the webapp, but be safe), register the page on it directly as well.
+    existing = infopage.__dict__.get("INFO_PAGES")
+    if existing is not None and "privacypolicy" not in existing.toc:
+        existing.toc.append("privacypolicy")
+
+    log.info("searx.custom: info page 'privacypolicy' registered")

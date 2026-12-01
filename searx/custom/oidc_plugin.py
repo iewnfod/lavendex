@@ -371,7 +371,6 @@ class SXNGPlugin(Plugin):
         app.add_url_rule("/oauth/callback", "oidc_callback", self._callback)
         app.add_url_rule("/oauth/logout", "oidc_logout", self._logout)
         app.add_url_rule("/custom/admin", "custom_admin", self._admin, methods=["GET", "POST"])
-        app.add_url_rule("/custom/privacy", "custom_privacy", self._privacy)
         app.before_request(self._seed_account_prefs)
         app.jinja_env.globals["oidc_i18n"] = oidc_i18n
 
@@ -677,20 +676,6 @@ class SXNGPlugin(Plugin):
             error=error,
             csrf_token=_csrf_token(),
         )
-
-    # -- privacy policy page ---------------------------------------------------
-
-    def _privacy(self) -> Any:
-        """The instance's privacy statement (template custom_privacy.html).
-
-        Point ``general.privacypolicy_url`` in settings.yml at
-        ``/custom/privacy`` to get a "Privacy policy" link in the footer.
-        """
-
-        # pylint: disable=import-outside-toplevel
-        from searx.custom.utils import webapp_render
-
-        return webapp_render('custom_privacy.html')
 
     # -- error page ----------------------------------------------------------
 

@@ -257,9 +257,12 @@ secrets live on the server):
   point block carries the modification notice (AGPL §5a).  All new files
   are AGPL-3.0-or-later like the rest of the repository.
 - The fork's data practices (user records, prefs sync, cache) are
-  documented for users on the instance's privacy page: set
-  `general.privacypolicy_url: /custom/privacy` in settings.yml — the
-  footer then links the page served by the oidc plugin.
+  documented for users in the instance's privacy statement: it is shipped
+  as a regular info page (`searx/infopage/{en,zh_Hans_CN}/privacypolicy.md`,
+  registered into the /info navigation by `searx.custom.install`), shown
+  in the footer as "隐私政策" and reachable at
+  `/info/<locale>/privacypolicy`.  No `general.privacypolicy_url` setting
+  is needed.
 
 ## 6. Development
 

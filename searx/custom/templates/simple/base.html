@@ -134,12 +134,10 @@
   <footer>
     <div class="footer-left">
     <p>
-    功能来自 {{ instance_name }} - 由 <a href="{{ url_for('info', pagename='about') }}">SearXNG</a> 驱动<br>
+    功能来自 {{ instance_name }} - 由 SearXNG 驱动<br>
         <a href="{{ searxng_git_url }}">源代码</a>
         | <a href="https://github.com/searxng/searxng">上游源代码</a>
-        {% if get_setting('general.privacypolicy_url') %}
-        | <a href="{{ get_setting('general.privacypolicy_url') }}">隐私政策</a>
-        {% endif %}
+        | <a href="{{ url_for('info', pagename='privacypolicy') }}">隐私政策</a>
     </p>
     </div>
     <nav id="links_on_top">
