@@ -30,6 +30,7 @@ All fork code lives in places upstream will never touch:
 | Flask integration | **2 lines** in `searx/webapp.py` (`searx.custom.install(app)`), marked with `# --- iex-custom: ...` | only if upstream rewrites that exact spot; resolution = keep the lines |
 | Template override | `searx/custom/templates/simple/base.html` + `custom_admin.html`, injected via a Jinja `ChoiceLoader` | upstream template files stay untouched |
 | Static assets | `searx/static/custom.css`, `custom.js`, `themes/simple/img/custom-*.png`, `search-logo.png` (new file names) | none (upstream has no such files) |
+| Site-names data | `searx/custom/vendor/why-no-site-names/` (git submodule, `dist` branch) → `searx/static/site-names.js` (build artifact, gitignored) | none (upstream has no such paths) |
 | Custom engines | `searx/engines/serper.py`, `searx/engines/braveapi_patched.py` (new files) | only if upstream ever adds files with the same names |
 | Runtime patches | monkey-patches of `Preferences.validate_token` and `Preferences.save` (installed at runtime by the plugin) | none (no source file is modified) |
 | Feature switches | instance `settings.yml` (`plugins:` section, new FQNs `searx.custom.*`) | none (deployment config, not in this repo) |
@@ -49,7 +50,7 @@ searx.custom.install(app)
 ```
 
 `install(app)` (in `searx/custom/__init__.py`) prepends the fork template
-directory to the Jinja loader and registers the dynamic asset route.  The
+directory to the Jinja loader chain and registers the fork's info pages.  The
 features themselves are ordinary SearXNG plugins activated by the instance
 settings (see §5).
 
@@ -57,14 +58,14 @@ settings (see §5).
 
 ```
 searx/custom/
-├── __init__.py        install(app): template override loader, asset route
+├── __init__.py        install(app): template override loader, info pages
 ├── cfg.py             /etc/searxng/custom.toml + env overrides (never raises)
-├── assets.py          /custom/assets/<file>  serves runtime-mounted files
 ├── cache_backend.py   KV storage: Valkey (valkeydb) or SQLite (ExpireCache)
 ├── cache_plugin.py    the search result cache plugin
 ├── userdb.py          user database (SQLiteAppl): sub, email, token_rights, prefs
 ├── oidc_plugin.py     OIDC login, token rights, admin page, prefs sync
 ├── custom.toml.example
+├── vendor/why-no-site-names/   git submodule (dist branch): site-names data
 └── templates/simple/
     ├── base.html      upstream base.html + 4 fork patches (see file header)
     └── custom_admin.html
@@ -126,12 +127,17 @@ see §4).
   + four patches, all listed in the file header.  `custom.css` /
   `custom.js` are plain additional assets; the DOM they rely on is produced
   by the patched `base.html`.
-- `site-names.js` is **not** part of this repo: it is built by the
-  [why-no-site-names] project and synced on the server into the directory
-  from `[assets] dir`; the plugin serves it under
-  `/custom/assets/site-names.js` (WhiteNoise only indexes files present at
-  process start, so runtime-mounted files need this route).  `custom.js`
-  degrades silently when it is absent.
+- `site-names.js` is a **build artifact**: the data comes from the
+  [why-no-site-names] project, tracked as a git submodule
+  (`searx/custom/vendor/why-no-site-names`, `dist` branch -- CI-built data,
+  including a ready-made `searxng/site-names.js`).  The Docker build (and
+  `make site-names.sync` locally) copies it to `searx/static/site-names.js`,
+  where WhiteNoise serves it like any other static file; the file is
+  gitignored.  `custom.js` degrades silently (bare domains) when it is absent.
+- **Updating the data**: `git submodule update --remote
+  searx/custom/vendor/why-no-site-names`, commit the new submodule pointer,
+  bump the `?v=` on the `<script>` tag in the override `base.html`, rebuild.
+  The data is CC BY 4.0 (attribution kept in NOTICE.md).
 
 [why-no-site-names]: https://github.com/iewnfod/why-no-site-names
 
@@ -229,7 +235,6 @@ secrets live on the server):
   | Mount | Content |
   |---|---|
   | `<data-dir>/` (`SEARXNG_CUSTOM_DATA_DIR`, default `/etc/searxng/custom-data`) | `users.db` (accounts + rights + prefs), `cache.db` (SQLite cache backend) |
-  | `/etc/searxng/custom-assets/` (`[assets] dir`) | `site-names.js` (synced by the server cron job from the why-no-site-names repo) |
 
 - **Valkey**: with `valkey:` configured in settings.yml the cache (and the
   limiter) use it automatically (`[cache] backend = "auto"`); without Valkey

@@ -1,0 +1,4 @@
+[submodule "searx/custom/vendor/why-no-site-names"]
+	path = searx/custom/vendor/why-no-site-names
+	url = https://github.com/iewnfod/why-no-site-names.git
+	branch = dist

@@ -31,6 +31,13 @@ RUN set -eux; \
         "$VERSION" "$VERSION" "$VERSION" "$VCS_URL" "$VCS_REVISION" \
         > ./searx/version_frozen.py
 
+# fork: site-names data comes from the why-no-site-names submodule (dist
+# branch, see searx/custom/vendor/) and is copied into the static folder at
+# build time so WhiteNoise can serve (and pre-compress) it like any other
+# static asset.  A missing file (submodule not checked out) fails the build.
+RUN set -eux -o pipefail; \
+    cp ./searx/custom/vendor/why-no-site-names/searxng/site-names.js ./searx/static/site-names.js
+
 RUN set -eux -o pipefail; \
     python -m compileall -q -f -j 0 --invalidation-mode=unchecked-hash ./searx/; \
     find ./searx/static/ -type f \

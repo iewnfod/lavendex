@@ -51,10 +51,6 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "key_prefix": "sxng:cache:",
         "max_value_bytes": 1024 * 1024,  # skip caching values bigger than this
     },
-    "assets": {
-        "dir": "",  # empty -> disabled; dynamic files (site-names.js) served from here
-        "max_age_secs": 3600,
-    },
     "oidc": {
         "issuer": "",
         "client_id": "",

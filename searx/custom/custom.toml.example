@@ -21,13 +21,6 @@ backend = "auto"           # "auto" | "valkey" | "sqlite"
 key_prefix = "sxng:cache:"
 max_value_bytes = 1048576  # payloads bigger than this are not cached (1 MiB)
 
-[assets]
-# Runtime-mounted asset files (served under /custom/assets/<name>).
-# Used for site-names.js which is synced from the why-no-site-names project
-# and therefore must not be baked into the image.  Empty: route answers 404.
-# dir = "/etc/searxng/custom-assets"
-max_age_secs = 3600
-
 [oidc]
 # SSO login.  Endpoints are discovered from <issuer>/.well-known/openid-configuration
 # so any OIDC provider works (Casdoor, Authentik, Keycloak, ...).

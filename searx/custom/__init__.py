@@ -24,8 +24,12 @@ object has been created.  It wires the fork into the app:
 - the fork's template directory is prepended to the Jinja loader chain, so
   ``searx/custom/templates/<theme>/<name>`` shadows upstream templates of the
   same name (upstream template files are never modified),
-- dynamic assets (files mounted at runtime, e.g. ``site-names.js``) are served
-  from the ``/custom/assets/`` route.
+
+The site-names data (``site-names.js``) is no longer served through a fork
+route: it is a build artifact copied from the ``why-no-site-names`` git
+submodule (``searx/custom/vendor/``, ``dist`` branch) into
+``searx/static/`` at build time and served by WhiteNoise like any other
+static file.
 
 The plugins themselves are regular SearXNG plugins and are activated by the
 instance's ``settings.yml``:
@@ -72,7 +76,6 @@ def install(app: flask.Flask) -> None:
         log.exception("searx.custom: loading the configuration failed -- using defaults")
 
     _install_template_override(app)
-    _install_asset_route(app)
     _install_info_pages()
 
     log.info("searx.custom installed (template override dir: %s)", TEMPLATES_DIR)
@@ -97,24 +100,6 @@ def _install_template_override(app: flask.Flask) -> None:
             loader,  # type: ignore[arg-type] # upstream loader (flask's default)
         ]
     )
-
-
-def _install_asset_route(app: flask.Flask) -> None:
-    """Serve runtime-mounted asset files (e.g. ``site-names.js``).
-
-    The static files of the SearXNG image are served by WhiteNoise, which only
-    indexes files present at process start -- files mounted into the container
-    at runtime (version-managed outside this fork, e.g. the site-names data)
-    would never be served.  This route reads them from disk on every request.
-
-    The directory is configured in ``custom.toml`` (``[assets] dir``); if it is
-    unset, the route answers 404.
-    """
-
-    # pylint: disable=import-outside-toplevel
-    from searx.custom import assets
-
-    assets.install(app)
 
 
 def _install_info_pages() -> None:

@@ -1,5 +1,18 @@
 # NOTICE
 
+## Site-names data (CC BY 4.0)
+
+The file `searx/static/site-names.js` (a build artifact, gitignored) is
+generated from the data of:
+
+> why-no-site-names — https://github.com/iewnfod/why-no-site-names
+
+tracked in this repository as a git submodule
+(`searx/custom/vendor/why-no-site-names`, `dist` branch).  The data is
+licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by its
+contributors; this attribution satisfies the license requirement for
+redistribution.  All trademarks belong to their respective owners.
+
 ## Logo artwork
 
 The lavender illustration and wordmark used in the Lavendex logo

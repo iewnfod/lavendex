@@ -14,6 +14,7 @@ help:
 	@./manage --help
 	@echo '----'
 	@echo 'run            - run developer instance'
+	@echo 'site-names.sync - sync site-names data from the submodule into searx/static/'
 	@echo 'install        - developer install of SearxNG into virtualenv'
 	@echo 'uninstall      - uninstall developer installation'
 	@echo 'clean          - clean up working tree'
@@ -25,6 +26,13 @@ help:
 PHONY += run
 run:  install
 	$(Q)./manage webapp.run
+
+PHONY += site-names.sync
+site-names.sync:
+	$(Q)git submodule update --init searx/custom/vendor/why-no-site-names
+	$(Q)cp searx/custom/vendor/why-no-site-names/searxng/site-names.js searx/static/site-names.js
+	@echo 'site-names.sync - copied searx/custom/vendor/why-no-site-names/searxng/site-names.js'
+	@echo '                  to searx/static/site-names.js (bump ?v= in searx/custom/templates/simple/base.html when the data changes)'
 
 PHONY += install uninstall
 install uninstall:
