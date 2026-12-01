@@ -150,6 +150,12 @@ app.jinja_env.add_extension('jinja2.ext.loopcontrols')  # pylint: disable=no-mem
 app.jinja_env.filters['group_engines_in_tab'] = group_engines_in_tab  # pylint: disable=no-member
 app.secret_key = settings['server']['secret_key']
 
+# --- iex-custom: fork extension point (keep these lines on upstream merges) ---
+import searx.custom  # pylint: disable=ungrouped-imports
+
+searx.custom.install(app)
+# --- end of fork extension point ---
+
 
 def get_locale():
     locale = localeselector()
