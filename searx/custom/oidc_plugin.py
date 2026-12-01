@@ -12,7 +12,10 @@ What the user system adds on top of a plain login:
 - **engine-token rights**: users with ``token_rights`` may use the
   token-protected engines (braveapi, serper, ...) without knowing the engine
   tokens -- the tokens never leave the server's settings.yml.  This replaces
-  handing out the same engine token to every browser.  The per-user flag is
+  handing out the same engine token to every browser: while the plugin is
+  active the "engine tokens" field of the preferences page is hidden and
+  any user-submitted token (form, cookie, shared preferences link) is
+  ignored -- engine tokens are admin-only.  The per-user flag is
   stored in the user DB and flipped on the admin page (``/custom/admin``).
 
 - **preferences in the cloud**: when a logged-in user saves their SearXNG
@@ -82,6 +85,8 @@ log: logging.Logger = logging.getLogger(f"searx.custom.{PLUGIN_ID}")
 META: dict[str, Any] = {}  # OIDC discovery document
 _orig_validate_token = Preferences.validate_token
 _orig_preferences_save = Preferences.save
+_orig_parse_dict = Preferences.parse_dict
+_orig_parse_form = Preferences.parse_form
 _rights_cache: dict[str, tuple[bool, float]] = {}
 
 # ---------------------------------------------------------------------------
@@ -281,7 +286,7 @@ def _csrf_token() -> str:
 
 
 # ---------------------------------------------------------------------------
-# monkey patches (validate_token / Preferences.save)
+# monkey patches (validate_token / Preferences.save / preferences parsing)
 # ---------------------------------------------------------------------------
 
 
@@ -309,6 +314,28 @@ def _preferences_save(self: Preferences, resp: flask.Response) -> flask.Response
     except Exception:  # pylint: disable=broad-exception-caught
         log.exception("oidc: syncing preferences to the user DB failed")
     return result
+
+
+def _parse_dict_no_user_tokens(self: Preferences, input_data: dict[str, str]):  # type: ignore[no-untyped-def]
+    """parse_dict, but with any user-supplied ``tokens`` key dropped.
+
+    Engine tokens are admin-only while this plugin is active (per-user
+    ``token_rights`` from ``/custom/admin`` grant access); a token submitted
+    through the preferences form, the cookies or a shared preferences link
+    must never reach ``Preferences.tokens``.  ``parse_encoded_data`` (the
+    base64 preferences links) routes through ``parse_dict`` and is covered
+    by the same patch.
+    """
+    return _orig_parse_dict(self, {k: v for k, v in input_data.items() if k != "tokens"})
+
+
+def _parse_form_no_user_tokens(self: Preferences, input_data: dict[str, str]):  # type: ignore[no-untyped-def]
+    """parse_form, but with any user-supplied ``tokens`` key dropped.
+
+    The dict is passed as a copy: the upstream method adds missing boolean
+    keys in place, which must not leak into the caller's form dict.
+    """
+    return _orig_parse_form(self, {k: v for k, v in input_data.items() if k != "tokens"})
 
 
 # ---------------------------------------------------------------------------
@@ -343,6 +370,9 @@ class SXNGPlugin(Plugin):
         app.add_url_rule("/custom/admin", "custom_admin", self._admin, methods=["GET", "POST"])
         app.before_request(self._seed_account_prefs)
         app.jinja_env.globals["oidc_i18n"] = oidc_i18n
+        # engine tokens become admin-only: the preferences form hides the
+        # "engine tokens" field (see the preferences/tokens.html override)
+        app.jinja_env.globals["oidc_tokens_admin_only"] = True
 
         @app.context_processor
         def _inject() -> dict[str, Any]:  # pylint: disable=unused-variable
@@ -357,6 +387,10 @@ class SXNGPlugin(Plugin):
             Preferences.validate_token = _validate_token  # type: ignore[method-assign]
         if Preferences.save is not _preferences_save:
             Preferences.save = _preferences_save  # type: ignore[method-assign]
+        if Preferences.parse_dict is not _parse_dict_no_user_tokens:
+            Preferences.parse_dict = _parse_dict_no_user_tokens  # type: ignore[method-assign]
+        if Preferences.parse_form is not _parse_form_no_user_tokens:
+            Preferences.parse_form = _parse_form_no_user_tokens  # type: ignore[method-assign]
 
         if not _configured():
             log.warning("oidc: issuer/client_id/client_secret not set -- login disabled")

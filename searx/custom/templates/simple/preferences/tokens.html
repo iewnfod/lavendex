@@ -1,0 +1,35 @@
+{#-
+
+  Fork template override (searx/custom/templates/simple/preferences/tokens.html)
+
+  This file SHADOWS upstream's searx/templates/simple/preferences/tokens.html
+  through the Jinja ChoiceLoader (see searx.custom.install) -- the upstream
+  file itself is never modified.  On upstream merges, diff the <fieldset>
+  below against the new upstream tokens.html and port changes (see FORK.md,
+  upgrade checklist).
+
+  Fork patch: engine tokens are admin-only on this instance while the OIDC
+  plugin is active -- the per-user "token rights" from /custom/admin replace
+  the user-filled token field, and the tokens never leave the server's
+  settings.yml.  When the plugin is NOT active, the upstream markup renders
+  unchanged (fallback value of the 'oidc_tokens_admin_only' Jinja global).
+
+  The 'tokens' key is dropped from every user-supplied preferences payload
+  (form, cookies, shared preference links) by the parse_dict/parse_form
+  monkey patches in searx.custom.oidc_plugin -- see the tests in
+  tests/unit/custom/test_oidc_plugin.py (TestUserTokenLockdown).
+
+-#}
+{%- if not oidc_tokens_admin_only -%}
+<fieldset>{{- '' -}}
+  <legend id="pref_tokens">{{- _('Engine tokens') -}}</legend>{{- '' -}}
+  <div class="value">{{- '' -}}
+    <input name="tokens" aria-labelledby="pref_tokens" type="text"
+           autocomplete="off" spellcheck="false" autocorrect="off"
+           value='{{ preferences.tokens.get_value() }}'>{{- '' -}}
+  </div>{{- '' -}}
+  <div class="description">
+    {{- _('Access tokens for private engines') -}}
+  </div>{{- '' -}}
+</fieldset>{{- '' -}}
+{%- endif -%}

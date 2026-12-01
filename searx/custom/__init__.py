@@ -105,6 +105,10 @@ def _install_template_fallbacks(app: flask.Flask) -> None:
     app.jinja_env.globals["oidc_user"] = None
     app.jinja_env.globals["oidc_login_url"] = None
     app.jinja_env.globals["oidc_logout_url"] = None
+    # engine tokens are user-fillable only when the OIDC plugin is NOT active
+    # (the plugin's init() flips this to True: token rights from /custom/admin
+    # replace the user-filled field, see preferences/tokens.html override)
+    app.jinja_env.globals["oidc_tokens_admin_only"] = False
 
 
 def _install_template_override(app: flask.Flask) -> None:

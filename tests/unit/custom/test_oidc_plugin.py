@@ -94,6 +94,8 @@ class TestValidateTokenPatch(CustomTestEnv):
 
         Preferences.validate_token = op._orig_validate_token
         Preferences.save = op._orig_preferences_save
+        Preferences.parse_dict = op._orig_parse_dict
+        Preferences.parse_form = op._orig_parse_form
         op._rights_cache.clear()
         super().tearDown()
 
@@ -158,6 +160,8 @@ class TestPreferencesSync(CustomTestEnv):
 
         Preferences.validate_token = op._orig_validate_token
         Preferences.save = op._orig_preferences_save
+        Preferences.parse_dict = op._orig_parse_dict
+        Preferences.parse_form = op._orig_parse_form
         super().tearDown()
 
     def test_save_syncs_to_db_when_logged_in(self):
@@ -185,3 +189,100 @@ class TestPreferencesSync(CustomTestEnv):
             prefs.parse_dict({"language": "de"})
             prefs.save(flask.make_response(""))
         self.assertIsNone(self.db.load_prefs("sub-1"))
+
+
+class TestUserTokenLockdown(CustomTestEnv):
+    """While the OIDC plugin is active, engine tokens are admin-only.
+
+    The preferences page hides the "engine tokens" field (template override,
+    see searx/custom/templates/simple/preferences/tokens.html) and every
+    user-supplied 'tokens' payload -- form, cookie, shared preferences
+    link -- is dropped by the parse_dict/parse_form monkey patches.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.app = flask.Flask(__name__)
+        self.app.secret_key = "test"
+        plugin = object.__new__(op.SXNGPlugin)  # pylint: disable=no-value-for-parameter
+        plugin.init(self.app)  # installs the parse/validate_token patches
+        self.db = userdb.get_db()
+        op._rights_cache.clear()
+
+    def tearDown(self) -> None:
+        # unpatch so other test modules see the original behavior
+        from searx.preferences import Preferences
+
+        Preferences.validate_token = op._orig_validate_token
+        Preferences.save = op._orig_preferences_save
+        Preferences.parse_dict = op._orig_parse_dict
+        Preferences.parse_form = op._orig_parse_form
+        op._rights_cache.clear()
+        super().tearDown()
+
+    def test_jinja_global_marks_tokens_admin_only(self):
+        self.assertIs(self.app.jinja_env.globals["oidc_tokens_admin_only"], True)
+
+    def test_parse_dict_ignores_user_tokens(self):
+        # covers cookies and GET/POST form data (webapp.pre_request)
+        prefs = fresh_prefs()
+        prefs.parse_dict({"tokens": "my-token", "language": "zh-CN"})
+        self.assertEqual(prefs.tokens.values, set())
+        self.assertEqual(prefs.get_value("language"), "zh-CN")
+
+    def test_parse_form_ignores_user_tokens(self):
+        # covers the preferences POST form (webapp preferences route)
+        prefs = fresh_prefs()
+        prefs.parse_form({"tokens": "my-token"})
+        self.assertEqual(prefs.tokens.values, set())
+
+    def test_shared_preferences_link_ignores_user_tokens(self):
+        # a link built while tokens were set must not re-apply them
+        prefs = fresh_prefs()
+        prefs.tokens.values = {"my-token"}
+        encoded = prefs.get_as_url_params()
+
+        restored = fresh_prefs()
+        restored.parse_encoded_data(encoded)
+        self.assertEqual(restored.tokens.values, set())
+
+    def test_server_side_token_mechanism_kept(self):
+        # the underlying mechanism stays: code (not user input) may still set
+        # tokens -- the patched validate_token falls back to it
+        prefs = fresh_prefs()
+        prefs.tokens.values = {"my-token"}
+        with self.app.test_request_context('/'):
+            self.assertTrue(prefs.validate_token(EngineDouble("my-token")))
+
+    def _render_tokens_template(self, admin_only: bool) -> str:
+        # pylint: disable=import-outside-toplevel
+        import jinja2
+
+        from searx.custom import TEMPLATES_DIR
+
+        env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+        env.globals["_"] = lambda text: text
+
+        class _Tokens:  # pylint: disable=too-few-public-methods
+            @staticmethod
+            def get_value() -> str:
+                return "my-token"
+
+        class _Prefs:  # pylint: disable=too-few-public-methods
+            tokens = _Tokens()
+
+        return env.get_template("simple/preferences/tokens.html").render(
+            preferences=_Prefs(), oidc_tokens_admin_only=admin_only
+        )
+
+    def test_template_renders_nothing_when_admin_only(self):
+        html = self._render_tokens_template(True)
+        self.assertEqual(html.strip(), "")
+        self.assertNotIn("Engine tokens", html)
+        self.assertNotIn('name="tokens"', html)
+
+    def test_template_renders_upstream_markup_otherwise(self):
+        html = self._render_tokens_template(False)
+        self.assertIn("Engine tokens", html)
+        self.assertIn("pref_tokens", html)
+        self.assertIn('name="tokens"', html)

@@ -28,7 +28,7 @@ All fork code lives in places upstream will never touch:
 |---|---|---|
 | All fork Python code | `searx/custom/` (new package) | **none** (upstream has no such directory) |
 | Flask integration | **2 lines** in `searx/webapp.py` (`searx.custom.install(app)`), marked with `# --- iex-custom: ...` | only if upstream rewrites that exact spot; resolution = keep the lines |
-| Template override | `searx/custom/templates/simple/base.html` + `custom_admin.html`, injected via a Jinja `ChoiceLoader` | upstream template files stay untouched |
+| Template override | `searx/custom/templates/simple/base.html`, `preferences/tokens.html` + `custom_admin.html`, injected via a Jinja `ChoiceLoader` | upstream template files stay untouched |
 | Static assets | `searx/static/custom.css`, `custom.js`, `themes/simple/img/custom-*.png`, `search-logo.png` (new file names) | none (upstream has no such files) |
 | Site-names data | `searx/custom/vendor/why-no-site-names/` (git submodule, `dist` branch) → `searx/static/site-names.js` (build artifact, gitignored) | none (upstream has no such paths) |
 | Custom engines | `searx/engines/serper.py`, `searx/engines/braveapi_patched.py` (new files) | only if upstream ever adds files with the same names |
@@ -68,6 +68,7 @@ searx/custom/
 ├── vendor/why-no-site-names/   git submodule (dist branch): site-names data
 └── templates/simple/
     ├── base.html      upstream base.html + 4 fork patches (see file header)
+    ├── preferences/tokens.html  upstream markup, hidden while the OIDC plugin is active
     └── custom_admin.html
 ```
 
@@ -111,6 +112,14 @@ see §4).
   without ever seeing the engine tokens (those stay in settings.yml on the
   server).  Rights are checked live (60 s in-process cache), so flipping a
   switch on the admin page takes effect quickly.
+- **Tokens are admin-only**: while the plugin is active, the "engine tokens"
+  field of the preferences page is hidden (the `preferences/tokens.html`
+  template override renders nothing) and a `tokens` key in any
+  user-supplied preferences payload (form, cookie, shared preferences link)
+  is dropped by the `Preferences.parse_dict` / `parse_form` monkey patches —
+  a user cannot fill in engine tokens of their own, tokens in old cookies
+  stop working immediately.  Without the plugin the upstream behavior
+  returns (field visible, user tokens accepted).
 - `/custom/admin` (admins only, declared in `[authz] admins`): user list,
   per-user token-rights switches, "clear the search cache" button.  CSRF
   token in the session.
@@ -172,6 +181,11 @@ uv venv .venv && uv pip install -r requirements.txt -r requirements-dev.txt
          searx/custom/templates/simple/base.html` — if upstream changed its
          base.html, port the changes into the override copy (the four fork
          patches are listed at the top of the file).
+   - [ ] **tokens.html re-copy**: `diff
+         searx/templates/simple/preferences/tokens.html
+         searx/custom/templates/simple/preferences/tokens.html` — the fork
+         copy wraps upstream's fieldset in `{% if not oidc_tokens_admin_only
+         %}`; port upstream markup changes into the wrapped branch.
    - [ ] **user_plugins copy**: `searx/custom/oidc_plugin.py`
          (`_seed_account_prefs`) re-implements the small `user_plugins` block
          from `webapp.pre_request`; diff that block and keep the copy in sync.
