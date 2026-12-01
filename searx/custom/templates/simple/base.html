@@ -45,7 +45,7 @@
   <link title="{{ instance_name }}" type="application/opensearchdescription+xml" rel="search" href="{{ opensearch_url }}">
   {% endblock %}
   {#- fork patch 1: custom stylesheet, site names (runtime asset), custom JS -#}
-  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=8" type="text/css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=9" type="text/css">
   <script src="{{ url_for('custom_assets', filename='site-names.js') }}?v=4"></script>
   <script src="{{ url_for('static', filename='custom.js') }}?v=7"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
@@ -55,6 +55,35 @@
   <link rel="manifest" href="{{ url_for('manifest') }}" />
 </head>
 <body class="{{ endpoint }}_endpoint" >
+  {%- from 'simple/icons.html' import icon_big -%}
+  {#- fork patch 4: Google-style top-right account button (searx.custom.oidc_plugin)
+
+      Logged in  -> round avatar (OIDC picture claim, or the initial letter as
+                    fallback) with a click-to-open menu (name, e-mail, logout).
+      Logged out -> "Login" pill button.  The About/Donate/Preferences links
+                    stay in the footer.
+  -#}
+  <div id="account_box">
+    {%- if oidc_user -%}
+      <details class="account_menu" id="account_menu">
+        <summary class="avatar_btn" title="{{ oidc_user.name }}" aria-label="{{ _('Account') }}">
+          {%- if oidc_user.picture -%}
+            <img src="{{ oidc_user.picture }}" alt="" referrerpolicy="no-referrer">
+          {%- else -%}
+            <span class="avatar_letter">{{ (oidc_user.name or oidc_user.email or '?')[:1]|upper }}</span>
+          {%- endif -%}
+        </summary>
+        <div class="account_dropdown" role="menu">
+          <p class="account_name">{{ oidc_user.name }}</p>
+          {%- if oidc_user.email %}<p class="account_email">{{ oidc_user.email }}</p>{% endif -%}
+          {%- if oidc_user.is_admin %}<a class="account_admin" href="{{ url_for('custom_admin') }}">{{ _('Administration') }}</a>{% endif -%}
+          <a class="account_signout" href="{{ oidc_logout_url }}" role="menuitem">{{ _('Logout') }}</a>
+        </div>
+      </details>
+    {%- elif oidc_login_url -%}
+      <a href="{{ oidc_login_url }}" class="login_btn">{{ icon_big('person') }}<span>{{ _('Login') }}</span></a>
+    {%- endif -%}
+  </div>
   <main id="main_{{  self._TemplateReference__context.name|replace("simple/", "")|replace(".html", "") }}" class="{{body_class}}">
     {#- fork patch 2: also surface the "oauth=denied" login hint in the error box -#}
     {% if errors or request.args.get('oauth') == 'denied' %}
@@ -100,7 +129,6 @@
     </p>
     </div>
     <nav id="links_on_top">
-      {%- from 'simple/icons.html' import icon_big -%}
       {%- block linkto_about -%}
         <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">{{ icon_big('information-circle') }}<span>{{ _('About') }}</span></a>
       {%- endblock -%}
@@ -116,12 +144,6 @@
           <a href="{{ url_for('preferences') }}" class="link_on_top_preferences">{{ icon_big('settings') }}<span>{{ _('Preferences') }}</span></a>
         {%- endif -%}
       {%- endblock -%}
-      {#- OIDC login (searx.custom.oidc_plugin) -#}
-      {%- if oidc_user and oidc_logout_url -%}
-        <a href="{{ oidc_logout_url }}" class="link_on_top_logout">{{ icon_big('person') }}<span>{{ _('Logout') }}{% if oidc_user.name %} · {{ oidc_user.name }}{% endif %}</span></a>
-      {%- elif oidc_login_url -%}
-        <a href="{{ oidc_login_url }}" class="link_on_top_login">{{ icon_big('person') }}<span>{{ _('Login') }}</span></a>
-      {%- endif -%}
     </nav>
   </footer>
 </body>

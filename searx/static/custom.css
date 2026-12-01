@@ -990,3 +990,156 @@ img.logo {
     --center-page-width: 90rem;
   }
 }
+
+/* ============================================================
+   v9: Google-style top-right account button (searx.custom.oidc_plugin)
+
+   #account_box sits fixed in the top-right corner of every page:
+   - logged out  -> "Login" pill button
+   - logged in   -> 40px round avatar (OIDC picture claim, or the
+                    initial on a colored disc) opening a click menu
+                    with name / e-mail / (admin) / logout
+   ============================================================ */
+
+#account_box {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 3000;
+  font-size: .9rem;
+}
+
+/* ---------- logged out: pill button ---------- */
+#account_box .login_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .45rem 1rem;
+  border-radius: 999px;
+  background: var(--color-btn-background, #A892C7);
+  color: var(--color-btn-font, #fff);
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+  transition: filter .15s ease, box-shadow .15s ease;
+}
+#account_box .login_btn:hover,
+#account_box .login_btn:focus-visible {
+  filter: brightness(1.06);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .25);
+}
+#account_box .login_btn svg { width: 1rem; height: 1rem; }
+
+/* ---------- logged in: round avatar button ---------- */
+#account_box details.account_menu { position: relative; }
+#account_box .avatar_btn {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  list-style: none;              /* hide the <summary> marker */
+  background: var(--color-btn-background, #A892C7);
+  color: var(--color-btn-font, #fff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .22);
+  transition: box-shadow .15s ease;
+  user-select: none;
+}
+#account_box .avatar_btn::-webkit-details-marker { display: none; }
+#account_box .avatar_btn:hover,
+#account_box .avatar_btn:focus-visible {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+}
+#account_box .avatar_btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#account_box .avatar_letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ---------- the click-to-open account menu ---------- */
+#account_box .account_dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 16rem;
+  padding: .9rem .9rem .7rem;
+  border-radius: 14px;
+  background: var(--color-header-background, #fff);
+  color: var(--color-base-font, #333);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .16), 0 1px 4px rgba(0, 0, 0, .10);
+  border: 1px solid var(--color-result-border, rgba(0, 0, 0, .06));
+  white-space: nowrap;
+}
+#account_box .account_name {
+  margin: 0 .2rem .1rem;
+  font-weight: 600;
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#account_box .account_email {
+  margin: 0 .2rem .8rem;
+  opacity: .65;
+  font-size: .85rem;
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#account_box .account_dropdown a {
+  display: block;
+  padding: .45rem .7rem;
+  border-radius: 8px;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 500;
+}
+#account_box .account_dropdown a:hover,
+#account_box .account_dropdown a:focus-visible {
+  background: var(--color-autocomplete-background-hover, rgba(168, 146, 199, .18));
+}
+#account_box .account_admin {
+  margin: 0 0 .6rem;
+  border-bottom: 1px solid var(--color-result-border, rgba(0, 0, 0, .08));
+}
+#account_box .account_signout { color: var(--color-result-link-font, #6F4FA0); }
+
+/* click-away closes the open <details> menu (delegated, no framework) */
+body:has(details.account_menu[open])::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2999;                 /* just below #account_box, above content */
+}
+
+/* ---------- dark mode tweaks (auto/dark/black) ---------- */
+@media (prefers-color-scheme: dark){ :root:not(.theme-light) #account_box .account_dropdown {
+  background: var(--color-header-background, #2a2633);
+  color: var(--color-base-font, #ddd);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .5), 0 1px 4px rgba(0, 0, 0, .4);
+} }
+:root.theme-dark #account_box .account_dropdown,
+:root.theme-black #account_box .account_dropdown {
+  background: var(--color-header-background, #2a2633);
+  color: var(--color-base-font, #ddd);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .5), 0 1px 4px rgba(0, 0, 0, .4);
+}
+
+/* ---------- small screens: keep it compact ---------- */
+@media (max-width: 40em) {
+  #account_box { top: 6px; right: 10px; }
+  #account_box .avatar_btn { width: 34px; height: 34px; }
+  #account_box .avatar_letter { font-size: 1rem; }
+  #account_box .login_btn { padding: .35rem .8rem; }
+}

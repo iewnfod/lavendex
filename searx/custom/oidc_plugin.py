@@ -441,6 +441,7 @@ class SXNGPlugin(Plugin):
             "sub": sub,
             "email": claims.get("email", ""),
             "name": claims.get("name") or claims.get("preferred_username") or claims.get("email") or sub,
+            "picture": claims.get("picture") or claims.get("avatar_url") or "",
             "is_admin": is_admin(claims, cfg.CFG.get("authz", {})),
             "exp": _user_expires_at(),
         }
