@@ -596,7 +596,7 @@ class SXNGPlugin(Plugin):
         if not user:
             return flask.redirect(flask.url_for("oidc_login", next="/custom/admin"))
         if not user.get("is_admin"):
-            return self._error(gettext("This page is reserved for instance administrators."), 403)
+            return self._error(oidc_i18n("This page is reserved for instance administrators."), 403)
 
         # pylint: disable=import-outside-toplevel
         from searx.custom import userdb
@@ -609,29 +609,29 @@ class SXNGPlugin(Plugin):
         if flask.request.method == "POST":
             token = flask.request.form.get("csrf", "")
             if not hmac.compare_digest(token, _csrf_token()):
-                return self._error(gettext("Invalid CSRF token, please retry."), 400)
+                return self._error(oidc_i18n("Invalid CSRF token, please retry."), 400)
 
             action = flask.request.form.get("action", "")
             if action == "clear_cache":
                 backend = cache_backend.get_backend()
                 if backend is None:
-                    error = gettext("The search cache is not active.")
+                    error = oidc_i18n("The search cache is not active.")
                 else:
                     backend.clear()
-                    message = gettext("The search cache has been cleared.")
+                    message = oidc_i18n("The search cache has been cleared.")
                     log.info("oidc admin: cache cleared by sub=%s", user["sub"])
             elif action == "delete_user":
                 sub = flask.request.form.get("sub", "")
                 if not sub:
-                    error = gettext("Missing user key.")
+                    error = oidc_i18n("Missing user key.")
                 elif sub == user["sub"]:
-                    error = gettext("You cannot delete your own account here.")
+                    error = oidc_i18n("You cannot delete your own account here.")
                 elif db.delete_user(sub):
                     _rights_cache.pop(sub, None)
-                    message = gettext("The user record has been deleted.")
+                    message = oidc_i18n("The user record has been deleted.")
                     log.info("oidc admin: user %s deleted by sub=%s", sub, user["sub"])
                 else:
-                    error = gettext("Unknown user.")
+                    error = oidc_i18n("Unknown user.")
             elif action == "save_rights":
                 db = userdb.get_db()
                 # every row carries a "present:<sub>" marker; unchecked
@@ -647,7 +647,7 @@ class SXNGPlugin(Plugin):
                     db.set_token_rights(sub, enabled)
                 # drop cached rights so they take effect immediately
                 _rights_cache.clear()
-                message = gettext("Engine token rights have been updated.")
+                message = oidc_i18n("Engine token rights have been updated.")
                 log.info("oidc admin: token rights updated by sub=%s", user["sub"])
 
         db = userdb.get_db()

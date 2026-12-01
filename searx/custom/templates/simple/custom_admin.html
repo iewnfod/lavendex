@@ -7,24 +7,33 @@
   per-row "delete user record" action.  Rendered by
   searx.custom.oidc_plugin.SXNGPlugin._admin.
 
--#}
-{% extends "simple/base.html" %}
+  The layout follows upstream's preferences page: page_with_header (logo
+  header + centered column), fieldset/legend sections, .checkbox-onoff
+  switches, .button submit buttons and a .preferences_back link.  The
+  fork specific rules live in searx/static/custom.css ("admin page").
 
-{% block title %}{{ _('Administration') }} - {% endblock %}
+  Fork-only UI strings go through ``oidc_i18n()`` (translations in
+  searx/custom/utils.py); strings that already exist in upstream's
+  catalogs keep ``_()``.
+
+-#}
+{%- extends "simple/page_with_header.html" -%}
+
+{% block title %}{{ oidc_i18n('Administration') }} - {% endblock %}
 
 {% block content %}
-<h1>{{ _('User administration') }}</h1>
+<h1>{{ oidc_i18n('User administration') }}</h1>
 
 {% if message %}
-<div class="dialog-error" role="status"><ul><li>{{ message }}</li></ul></div>
+<div class="dialog-success" role="status"><ul><li>{{ message }}</li></ul></div>
 {% endif %}
 {% if error %}
 <div class="dialog-error" role="alert"><ul><li>{{ error }}</li></ul></div>
 {% endif %}
 
 <p class="admin-hint">
-  {{ _('Grant the "engine token" right to users who may use the token-protected search engines (the tokens themselves stay on the server).') }}
-  {{ _('Signed in as') }} <strong>{{ me.name }}</strong> · {{ me.email }}
+  {{ oidc_i18n('Grant the "engine token" right to users who may use the token-protected search engines (the tokens themselves stay on the server).') }}<br>
+  {{ oidc_i18n('Signed in as') }} <strong>{{ me.name }}</strong> · {{ me.email }}
 </p>
 
 {# The save form does NOT wrap the table: the checkboxes reference it via
@@ -32,61 +41,61 @@
 <form id="save_rights_form" method="post" action="{{ url_for('custom_admin') }}">
   <input type="hidden" name="csrf" value="{{ csrf_token }}">
   <input type="hidden" name="action" value="save_rights">
-  <button type="submit" class="admin-save">{{ _('Save') }}</button>
 </form>
 
-<table class="admin-users">
-  <thead>
-    <tr>
-      <th>{{ _('User') }}</th>
-      <th>{{ _('Unique key (sub)') }}</th>
-      <th>{{ _('First login') }}</th>
-      <th>{{ _('Last login') }}</th>
-      <th>{{ _('Engine tokens') }}</th>
-      <th>{{ _('Record') }}</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for u in users %}
-    <tr>
-      <td>{{ u.name }}<br><small>{{ u.email }}</small></td>
-      <td><code>{{ u.sub }}</code></td>
-      <td>{{ u.first_seen }}</td>
-      <td>{{ u.last_login }}</td>
-      <td>
-        <input type="hidden" name="present:{{ u.sub }}" value="1" form="save_rights_form">
-        <input type="checkbox" name="rights:{{ u.sub }}" form="save_rights_form" {% if u.token_rights %}checked{% endif %}>
-      </td>
-      <td>
-        <form method="post" action="{{ url_for('custom_admin') }}" class="admin-delete-form"
-              onsubmit='return confirm({{ (_("Delete this user record?") ~ " " ~ u.name ~ " · " ~ u.email) | tojson }});'>
-          <input type="hidden" name="csrf" value="{{ csrf_token }}">
-          <input type="hidden" name="action" value="delete_user">
-          <input type="hidden" name="sub" value="{{ u.sub }}">
-          <button type="submit" class="admin-delete">{{ _('Delete') }}</button>
-        </form>
-      </td>
-    </tr>
-  {% else %}
-    <tr><td colspan="6">{{ _('No user has logged in yet.') }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+<div class="scrollx">
+  <table class="admin-users">
+    <thead>
+      <tr>
+        <th>{{ oidc_i18n('User') }}</th>
+        <th>{{ oidc_i18n('Unique key (sub)') }}</th>
+        <th>{{ oidc_i18n('First login') }}</th>
+        <th>{{ oidc_i18n('Last login') }}</th>
+        <th class="admin-center">{{ _('Engine tokens') }}</th>
+        <th class="admin-center">{{ oidc_i18n('Record') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+    {%- for u in users %}
+      <tr>
+        <td class="admin-user">{{ u.name }}<br><small>{{ u.email }}</small></td>
+        <td><code>{{ u.sub }}</code></td>
+        <td>{{ u.first_seen }}</td>
+        <td>{{ u.last_login }}</td>
+        <td class="admin-center">
+          <input type="hidden" name="present:{{ u.sub }}" value="1" form="save_rights_form">
+          <input type="checkbox" name="rights:{{ u.sub }}" form="save_rights_form" class="checkbox-onoff" aria-label="{{ _('Engine tokens') }}"{% if u.token_rights %} checked{% endif %}>
+        </td>
+        <td class="admin-center">
+          <form method="post" action="{{ url_for('custom_admin') }}" class="admin-delete-form"
+                onsubmit='return confirm({{ (oidc_i18n("Delete this user record?") ~ " " ~ u.name ~ " · " ~ u.email) | tojson }});'>
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="delete_user">
+            <input type="hidden" name="sub" value="{{ u.sub }}">
+            <button type="submit" class="admin-delete">{{ oidc_i18n('Delete') }}</button>
+          </form>
+        </td>
+      </tr>
+    {%- else %}
+      <tr><td colspan="6" class="admin-empty">{{ oidc_i18n('No user has logged in yet.') }}</td></tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+</div>
 
-<form method="post" action="{{ url_for('custom_admin') }}" class="admin-cache-form">
-  <input type="hidden" name="csrf" value="{{ csrf_token }}">
-  <input type="hidden" name="action" value="clear_cache">
-  <button type="submit" class="admin-clear">{{ _('Clear the search cache') }}</button>
-</form>
+<button type="submit" form="save_rights_form" class="button admin-save">{{ _('Save') }}</button>
 
-<style>
-  .admin-users { border-collapse: collapse; margin: 1rem 0; width: 100%; }
-  .admin-users th, .admin-users td { border: 1px solid var(--color-result-border, #ccc); padding: .4rem .6rem; text-align: left; vertical-align: middle; }
-  .admin-users code { word-break: break-all; }
-  .admin-hint { opacity: .8; }
-  .admin-save, .admin-clear { margin: .5rem .5rem .5rem 0; padding: .4rem .9rem; cursor: pointer; }
-  .admin-delete { padding: .25rem .7rem; cursor: pointer; opacity: .75; }
-  .admin-delete:hover { opacity: 1; }
-  .admin-delete-form { margin: 0; }
-</style>
+<div class="right preferences_back">
+  <a href="{{ url_for('index') }}">{{ _('Back') }}</a>
+</div>
+
+<fieldset class="admin-cache">
+  <legend>{{ oidc_i18n('Maintenance') }}</legend>
+  <form method="post" action="{{ url_for('custom_admin') }}" class="admin-cache-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="clear_cache">
+    <button type="submit" class="button admin-clear">{{ oidc_i18n('Clear the search cache') }}</button>
+  </form>
+  <p class="description">{{ oidc_i18n('Deletes the cached search results of all users.') }}</p>
+</fieldset>
 {% endblock %}

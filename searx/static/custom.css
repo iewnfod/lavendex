@@ -1215,3 +1215,130 @@ img.logo {
   #account_box .avatar_letter { font-size: .85rem; }
   #account_box .login_btn { padding: .55rem 1.2rem; font-size: .95rem; }
 }
+
+/* ============================================================
+   Admin page (searx/custom/templates/simple/custom_admin.html)
+   Mirrors the preferences page look: settings-table colors,
+   .checkbox-onoff switches, .button / .preferences_back classes
+   (these come from upstream's toolkit) -- only the layout rules
+   that upstream scopes to #main_preferences are re-declared
+   here for #main_custom_admin.
+   ============================================================ */
+
+#main_custom_admin .dialog-success {
+  border: 1px solid var(--color-success);
+  border-radius: 10px;
+  margin: 0 0 1em;
+  padding: 1rem;
+  text-align: left;
+  color: var(--color-success);
+  background: var(--color-success-background);
+  position: relative;
+}
+#main_custom_admin .dialog-success ul { margin: 1px 0 0; }
+
+#main_custom_admin h1 { margin: .5rem 0 1.2rem; }
+
+#main_custom_admin .admin-hint {
+  margin: 1.25rem 0 1.5rem;
+  line-height: 1.6;
+  font-size: .9em;
+  color: var(--color-settings-engine-description-font, #545454);
+}
+
+/* users table */
+#main_custom_admin .admin-users {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0 0 1.25rem;
+}
+#main_custom_admin .admin-users th,
+#main_custom_admin .admin-users td {
+  text-align: left;
+  padding: .9rem .6rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-result-border, #ddd);
+}
+#main_custom_admin .admin-users thead th {
+  background: var(--color-settings-table-group-background, rgba(0, 0, 0, .06));
+  border-bottom: 2px solid var(--color-toolkit-tabs-section-border, #ddd);
+}
+#main_custom_admin .admin-users tbody tr:nth-child(even) {
+  background: var(--color-settings-tr-hover, #ebebeb);
+}
+#main_custom_admin .admin-users tbody tr:hover {
+  background: var(--color-autocomplete-background-hover, #EFE9F7);
+}
+#main_custom_admin .admin-users code {
+  font-size: .85em;
+  padding: .15rem .4rem;
+  border-radius: 6px;
+  border: 1px solid rgba(168, 146, 199, .45);
+  background: rgba(168, 146, 199, .12);
+  word-break: break-all;
+}
+#main_custom_admin .admin-users small { opacity: .7; }
+#main_custom_admin .admin-center { text-align: center; }
+#main_custom_admin .admin-empty {
+  text-align: center;
+  opacity: .7;
+  padding: 2rem .5rem;
+}
+/* upstream gives checkbox-onoff a 16px margin for the preferences layout */
+#main_custom_admin .admin-users .checkbox-onoff { margin: 0; }
+
+/* action buttons: save/back sit on one row like the preferences footer */
+#main_custom_admin .admin-save { margin: .5rem 0 1.5rem; }
+#main_custom_admin .admin-save + .preferences_back { margin: .5rem 4px; }
+#main_custom_admin .admin-delete-form { margin: 0; }
+#main_custom_admin .admin-delete {
+  background: none;
+  border: 1px solid var(--color-error, #db3434);
+  color: var(--color-error, #db3434);
+  border-radius: 6px;
+  padding: .25rem .8rem;
+  font-size: .9em;
+  cursor: pointer;
+  opacity: .85;
+}
+#main_custom_admin .admin-delete:hover,
+#main_custom_admin .admin-delete:focus-visible { opacity: 1; }
+
+/* maintenance section: legend / control / description like the
+   fieldsets of the preferences page */
+#main_custom_admin fieldset.admin-cache {
+  margin: 2rem 8px 1rem;
+  border: none;
+  padding: 0;
+  overflow: hidden;
+}
+#main_custom_admin fieldset.admin-cache legend {
+  padding: 5px 0 0 0;
+  display: block;
+  float: left;
+  width: 300px;
+  box-sizing: border-box;
+}
+#main_custom_admin .admin-cache-form { margin: 0; float: left; }
+#main_custom_admin .admin-cache .description {
+  margin: 0;
+  padding: 5px 0 0 0;
+  float: right;
+  width: 50%;
+  box-sizing: border-box;
+  color: var(--color-settings-engine-description-font, #545454);
+  font-size: 90%;
+}
+
+/* small screens: keep the table readable (scrollx handles overflow) */
+@media (max-width: 50em) {
+  #main_custom_admin .admin-users th,
+  #main_custom_admin .admin-users td { padding: .5rem .4rem; }
+  #main_custom_admin fieldset.admin-cache legend,
+  #main_custom_admin .admin-cache-form,
+  #main_custom_admin .admin-cache .description {
+    float: none;
+    width: auto;
+  }
+  #main_custom_admin .admin-cache .description { margin: .5rem 0 0; }
+}
