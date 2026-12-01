@@ -21,7 +21,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="endpoint" content="{{ endpoint }}">
-  <meta name="description" content="SearXNG — a privacy-respecting, open metasearch engine">
+  <meta name="description" content="SearXNG — an open metasearch engine">
   <meta name="keywords" content="SearXNG, search, search engine, metasearch, meta search">
   <meta name="generator" content="searxng/{{ searxng_version }}">
   <meta name="referrer" content="no-referrer">
@@ -47,7 +47,7 @@
   {#- fork patch 1: custom stylesheet, site names (runtime asset), custom JS -#}
   <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=11" type="text/css">
   <script src="{{ url_for('custom_assets', filename='site-names.js') }}?v=4"></script>
-  <script src="{{ url_for('static', filename='custom.js') }}?v=7"></script>
+  <script src="{{ url_for('static', filename='custom.js') }}?v=8"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
   <link rel="icon" href="{{ url_for('static', filename='img/custom-favicon.png') }}" sizes="any">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
@@ -122,7 +122,7 @@
   <footer>
     <div class="footer-left">
     <p>
-    {{ _('Powered by') }} <a href="{{ url_for('info', pagename='about') }}">SearXNG</a> - {{ searxng_version }} — {{ _('a privacy-respecting, open metasearch engine') }}<br>
+    {{ _('Powered by') }} <a href="{{ url_for('info', pagename='about') }}">SearXNG</a><br>
         <a href="{{ searxng_git_url }}">{{ _('Source code') }}</a>
         | <a href="{{ get_setting('brand.issue_url') }}">{{ _('Issue tracker') }}</a>
         {% if enable_metrics %}| <a href="{{ url_for('stats') }}">{{ _('Engine stats') }}</a>{% endif %}

@@ -169,3 +169,18 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 });
+
+/* ---- account menu (top-right avatar): click-away closes it ----
+   A click anywhere outside the open menu closes it and still lands on
+   the page (no overlay, so nothing is blocked while the menu is open). */
+document.addEventListener('click', function (e) {
+  var menu = document.querySelector('details.account_menu[open]');
+  if (!menu || menu.contains(e.target)) return;
+  menu.removeAttribute('open');
+});
+/* Escape also closes it */
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  var menu = document.querySelector('details.account_menu[open]');
+  if (menu) menu.removeAttribute('open');
+});

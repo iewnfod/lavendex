@@ -1136,13 +1136,9 @@ img.logo {
   background: var(--color-autocomplete-background-hover, rgba(168, 146, 199, .18));
 }
 #account_box .account_signout { color: var(--color-result-link-font, #6F4FA0); }
-/* click-away closes the open <details> menu (delegated, no framework) */
-body:has(details.account_menu[open])::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 2999;                 /* just below #account_box, above content */
-}
+/* click-away closes the open <details> menu: delegated listener in
+   custom.js (a CSS overlay would swallow the first click everywhere;
+   the JS way closes the menu AND lets the click land on the page) */
 
 /* ---------- dark mode tweaks (auto/dark/black) ---------- */
 @media (prefers-color-scheme: dark){ :root:not(.theme-light) #account_box .account_dropdown {
