@@ -46,7 +46,7 @@
   {% endblock %}
   {#- fork patch 1: custom stylesheet, site names (static asset, synced from
       the why-no-site-names submodule at build time), custom JS -#}
-  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=18" type="text/css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=20" type="text/css">
   <script src="{{ url_for('static', filename='site-names.js') }}?v=5"></script>
   <script src="{{ url_for('static', filename='custom.js') }}?v=8"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
@@ -98,7 +98,7 @@
           </div>
           <a class="account_item" href="{{ _prefs_url() }}" role="menuitem">{{ icon_big('settings') }}<span>{{ oidc_i18n('Preferences') }}</span></a>
           {%- if oidc_user.is_admin %}<a class="account_item" href="{{ url_for('custom_admin') }}" role="menuitem">
-            <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M463.1 112.37C373.68 96.33 336.71 84.45 256 48 175.29 84.45 138.32 96.33 48.9 112.37 32.7 369.13 240.58 457.79 256 464 271.42 457.79 479.3 369.13 463.1 112.37Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path d="m336 176-110.8 128L176 255.8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
             <span>{{ oidc_i18n('Administration') }}</span>
           </a>{% endif -%}
           <a class="account_item account_signout" href="{{ oidc_logout_url }}" role="menuitem">
