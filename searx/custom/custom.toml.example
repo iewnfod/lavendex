@@ -1,0 +1,65 @@
+# Fork configuration example -- copy to /etc/searxng/custom.toml (next to
+# settings.yml) and edit.  Every section is optional: a missing file means
+# "all defaults"; features that need more config degrade gracefully (OIDC
+# login shows 503, cache stays inactive, ...).
+#
+# Secrets are better injected via environment variables (see bottom).
+
+[general]
+# Directory for mutable fork data (user DB, SQLite cache).  Mount a volume
+# here in production!  Empty: <folder of this file>/custom-data
+# data_dir = "/usr/local/searxng/customdata"
+
+[cache]
+# Server-side cache of search results ("kernel level"): repeated searches are
+# answered without contacting the engines -- this is what saves your API quota.
+enabled = true
+ttl_secs = 1800            # how long a search result stays cached (30 min)
+empty_ttl_secs = 60        # short TTL for empty results (anti hammering)
+backend = "auto"           # "auto" | "valkey" | "sqlite"
+# sqlite_path = ""         # empty: <data_dir>/cache.db
+key_prefix = "sxng:cache:"
+max_value_bytes = 1048576  # payloads bigger than this are not cached (1 MiB)
+
+[assets]
+# Runtime-mounted asset files (served under /custom/assets/<name>).
+# Used for site-names.js which is synced from the why-no-site-names project
+# and therefore must not be baked into the image.  Empty: route answers 404.
+# dir = "/etc/searxng/custom-assets"
+max_age_secs = 3600
+
+[oidc]
+# SSO login.  Endpoints are discovered from <issuer>/.well-known/openid-configuration
+# so any OIDC provider works (Casdoor, Authentik, Keycloak, ...).
+issuer = ""                # e.g. "https://sso.example.com" (no trailing slash)
+client_id = ""
+client_secret = ""         # better: env OIDC_CLIENT_SECRET
+redirect_uri = ""          # empty -> https://<current host>/oauth/callback
+scopes = ["openid", "profile", "email"]
+token_auth = "basic"       # "basic" (HTTP basic) or "post" (secret in the form)
+
+[session]
+ttl_hours = 168            # signed-cookie session lifetime (7 days)
+cookie_secure = true       # false only if you also log in over plain http
+
+[authz]
+# Who may LOG IN to this instance at all (both lists empty -> anyone who can
+# authenticate at the provider).  Matching is on sub / email / preferred_username.
+groups_claim = "groups"
+allowed_users = []         # e.g. ["me@example.com"]
+allowed_groups = []        # e.g. ["search-users"]
+
+# Administrators (see /custom/admin: per-user engine-token switches, cache
+# purge).  Changes here take effect on the next request -- no restart needed.
+admins = []                # e.g. ["me@example.com"]
+
+[userdb]
+# path = ""                # empty: <data_dir>/users.db
+
+# ---------------------------------------------------------------------------
+# Environment variables that override the file (prefer these for secrets in
+# container deployments):
+#
+#   SEARXNG_CUSTOM_CFG          path of this file
+#   SEARXNG_CUSTOM_DATA_DIR     mutable data directory
+#   OIDC_ISSUER / OIDC_CLIENT_ID / OIDC_CLIENT_SECRET / OIDC_REDIRECT_URI

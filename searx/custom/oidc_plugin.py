@@ -1,0 +1,645 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""OIDC login & user system of the fork (plugin ``searx.custom.oidc_plugin``).
+
+Users log in through an OpenID Connect provider (any provider; the endpoints
+are discovered from ``<issuer>/.well-known/openid-configuration``).  A
+signed-cookie session keeps them logged in.  No passwords exist on this side:
+the only identity is the provider's ``sub`` claim, which is the *unique key*
+of the user record in :py:obj:`searx.custom.userdb`.
+
+What the user system adds on top of a plain login:
+
+- **engine-token rights**: users with ``token_rights`` may use the
+  token-protected engines (braveapi, serper, ...) without knowing the engine
+  tokens -- the tokens never leave the server's settings.yml.  This replaces
+  handing out the same engine token to every browser.  The per-user flag is
+  stored in the user DB and flipped on the admin page (``/custom/admin``).
+
+- **preferences in the cloud**: when a logged-in user saves their SearXNG
+  preferences, the serialized form is stored in the user DB and re-applied
+  whenever the user logs in on a device without local preference cookies.
+
+Routes
+======
+
+- ``/oauth/login``    start the OIDC flow (PKCE, S256)
+- ``/oauth/callback`` provider redirect target
+- ``/oauth/logout``   drop the session (and the provider's, if it offers
+  an ``end_session_endpoint``)
+- ``/custom/admin``   admin page (users list, token rights, cache purge)
+
+Configuration: ``custom.toml`` sections ``[oidc]``, ``[session]``, ``[authz]``
+-- see :py:obj:`searx.custom.cfg` and ``custom.toml.example``.  Environment
+variables ``OIDC_ISSUER``, ``OIDC_CLIENT_ID``, ``OIDC_CLIENT_SECRET`` and
+``OIDC_REDIRECT_URI`` override the file.
+
+Security note: the ``id_token`` signature is not verified (no crypto library
+is bundled).  Identity is taken from the provider's *userinfo* endpoint over
+TLS, reached with an access token obtained through the back-channel code
+exchange -- both are TLS-verified connections to the IdP.
+
+----
+
+"""
+
+from __future__ import annotations
+
+__all__ = ["SXNGPlugin"]
+
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import re
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import timedelta
+from html import escape as html_escape
+from typing import Any
+
+import flask
+from flask_babel import gettext
+
+from searx.plugins import Plugin, PluginInfo
+from searx.preferences import Preferences
+from searx.custom import cfg
+
+PLUGIN_ID = "oidcuser"
+HTTP_TIMEOUT = 10
+RIGHTS_CACHE_TTL = 60  # seconds; per-process cache of token rights
+
+log: logging.Logger = logging.getLogger(f"searx.custom.{PLUGIN_ID}")
+
+# ---------------------------------------------------------------------------
+# state (initialized in SXNGPlugin.init)
+# ---------------------------------------------------------------------------
+
+META: dict[str, Any] = {}  # OIDC discovery document
+_orig_validate_token = Preferences.validate_token
+_orig_preferences_save = Preferences.save
+_rights_cache: dict[str, tuple[bool, float]] = {}
+
+
+# ---------------------------------------------------------------------------
+# pure helpers (unit-testable)
+# ---------------------------------------------------------------------------
+
+
+def b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def make_pkce() -> tuple[str, str]:
+    """Return (verifier, challenge) for PKCE with S256."""
+    verifier = b64url(secrets.token_bytes(48))
+    challenge = b64url(hashlib.sha256(verifier.encode()).digest())
+    return verifier, challenge
+
+
+def as_list(value: Any) -> list[str]:
+    """Normalize a claim (list / CSV string / list of objects) to a list of strings."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [x for x in re.split(r"[,;\s]+", value) if x]
+    out: list[str] = []
+    for item in value if isinstance(value, (list, tuple, set)) else [value]:
+        if isinstance(item, dict):
+            item = item.get("name") or item.get("slug") or item.get("id") or ""
+        item = str(item)
+        if item:
+            out.append(item)
+    return out
+
+
+def _identities(claims: dict[str, Any]) -> set[str]:
+    return {str(claims.get(k)) for k in ("sub", "email", "preferred_username")} - {"None", ""}
+
+
+def authorize(claims: dict[str, Any], authz: dict[str, Any]) -> bool:
+    """Decide whether an authenticated user may log in to this instance."""
+    users = [str(u) for u in authz.get("allowed_users") or []]
+    groups = [str(g) for g in authz.get("allowed_groups") or []]
+    if not users and not groups:
+        return True
+    if users and _identities(claims) & set(users):
+        return True
+    if groups and set(as_list(claims.get(authz.get("groups_claim", "groups")))) & set(groups):
+        return True
+    return False
+
+
+def is_admin(claims: dict[str, Any], authz: dict[str, Any]) -> bool:
+    """Decide whether an authenticated user is an instance administrator.
+
+    Admins are declared in ``custom.toml`` ``[authz] admins`` and matched
+    against ``sub`` / ``email`` / ``preferred_username``; the list takes
+    effect immediately (no DB round-trip).
+    """
+    admins = [str(a) for a in authz.get("admins") or []]
+    if not admins:
+        return False
+    return bool(_identities(claims) & set(admins))
+
+
+def safe_next(value: str | None) -> str:
+    """Only allow same-site relative redirect targets."""
+    if value and value.startswith("/") and not value.startswith("//"):
+        return value
+    return "/"
+
+
+def jwt_payload(token: str) -> dict[str, Any]:
+    """Decode a JWT payload WITHOUT verifying its signature (fallback only)."""
+    try:
+        payload = token.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (IndexError, ValueError):
+        return {}
+
+
+# ---------------------------------------------------------------------------
+# HTTP / discovery
+# ---------------------------------------------------------------------------
+
+
+def _http_json(
+    method: str,
+    url: str,
+    data: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    form: bool = False,
+) -> dict[str, Any]:
+    """Tiny JSON HTTP client on the standard library (TLS verification on)."""
+    hdrs = {"Accept": "application/json", "User-Agent": "searxng-fork-oidc/1.0"}
+    if headers:
+        hdrs.update(headers)
+    body = None
+    if data is not None:
+        if form:
+            body = urllib.parse.urlencode(data).encode()
+            hdrs["Content-Type"] = "application/x-www-form-urlencoded"
+        else:
+            body = json.dumps(data).encode()
+            hdrs["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=hdrs, method=method)
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        raw = resp.read().decode("utf-8")
+    try:
+        return json.loads(raw)
+    except ValueError:
+        # a few providers answer the token endpoint form-encoded
+        parsed = urllib.parse.parse_qs(raw)
+        return {k: v[0] for k, v in parsed.items()}
+
+
+def _discover() -> dict[str, Any]:
+    """Fetch (and cache) the provider's discovery document."""
+    global META  # pylint: disable=global-statement
+    if META:
+        return META
+    issuer = cfg.CFG["oidc"]["issuer"]
+    if not issuer:
+        return {}
+    META = _http_json("GET", f"{issuer}/.well-known/openid-configuration")
+    for key in ("authorization_endpoint", "token_endpoint"):
+        if key not in META:
+            log.error("oidc discovery from %s lacks %s", issuer, key)
+            META = {}
+    return META
+
+
+def _configured() -> bool:
+    oidc = cfg.CFG.get("oidc", {})
+    return bool(oidc.get("issuer") and oidc.get("client_id") and oidc.get("client_secret"))
+
+
+# ---------------------------------------------------------------------------
+# session / rights helpers
+# ---------------------------------------------------------------------------
+
+
+def _user_expires_at() -> float:
+    return time.time() + float(cfg.CFG.get("session", {}).get("ttl_hours") or 168) * 3600
+
+
+def _current_user() -> dict[str, Any] | None:
+    """The logged-in user from the Flask session, or None (also clears expired sessions)."""
+    if not flask.has_request_context():
+        return None
+    user = flask.session.get("oidc_user")
+    if not user:
+        return None
+    if float(user.get("exp", 0)) < time.time():
+        flask.session.clear()
+        return None
+    return user
+
+
+def _get_token_rights(sub: str) -> bool:
+    """User's engine-token rights (per-process cache with TTL)."""
+
+    cached = _rights_cache.get(sub)
+    if cached and cached[1] > time.time():
+        return cached[0]
+
+    # pylint: disable=import-outside-toplevel
+    from searx.custom import userdb
+
+    try:
+        rights = userdb.get_db().get_token_rights(sub)
+    except Exception:  # pylint: disable=broad-exception-caught
+        log.exception("oidc: reading token rights failed -- denying")
+        rights = False
+    _rights_cache[sub] = (rights, time.time() + RIGHTS_CACHE_TTL)
+    return rights
+
+
+def _has_token_right() -> bool:
+    """Whether the current (logged-in) user holds engine-token rights.
+
+    Queried live from the user DB (with the per-process TTL cache) so that
+    changes on the admin page take effect within RIGHTS_CACHE_TTL seconds.
+    """
+    user = _current_user()
+    if not user:
+        return False
+    return _get_token_rights(str(user["sub"]))
+
+
+def _csrf_token() -> str:
+    """(Session-scoped) CSRF token for the admin forms."""
+    token = flask.session.get("oidc_csrf")
+    if not token:
+        token = secrets.token_urlsafe(24)
+        flask.session["oidc_csrf"] = token
+    return token
+
+
+# ---------------------------------------------------------------------------
+# monkey patches (validate_token / Preferences.save)
+# ---------------------------------------------------------------------------
+
+
+def _validate_token(self: Preferences, engine: Any) -> bool:  # type: ignore[no-untyped-def]
+    """Engine tokens: the user's own tokens (cookie) OR an authorized OIDC session."""
+    try:
+        if _orig_validate_token(self, engine):
+            return True
+    except Exception:  # pylint: disable=broad-exception-caught
+        log.exception("oidc: original validate_token failed")
+    return _has_token_right()
+
+
+def _preferences_save(self: Preferences, resp: flask.Response) -> flask.Response:
+    """Save preferences to the browser (upstream) and, if logged in, to the user DB."""
+    result = _orig_preferences_save(self, resp)
+    try:
+        user = _current_user()
+        if user:
+            # pylint: disable=import-outside-toplevel
+            from searx.custom import userdb
+
+            userdb.get_db().save_prefs(user["sub"], self.get_as_url_params())
+            log.debug("oidc: preferences of sub=%s saved to user DB", user["sub"])
+    except Exception:  # pylint: disable=broad-exception-caught
+        log.exception("oidc: syncing preferences to the user DB failed")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# plugin
+# ---------------------------------------------------------------------------
+
+
+class SXNGPlugin(Plugin):
+    """OIDC login, engine-token rights, admin page, preference sync."""
+
+    id = PLUGIN_ID
+
+    def __init__(self, plg_cfg) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(plg_cfg)
+        # preference_section=None: login must not depend on user prefs
+        self.info = PluginInfo(
+            id=self.id,
+            name=gettext("SSO login"),
+            description=gettext("Sign in with your OpenID Connect provider to use token-protected engines"),
+            preference_section=None,
+        )
+
+    # -- lifecycle -----------------------------------------------------------
+
+    def init(self, app: flask.Flask) -> bool:
+        cfg.load()
+        self._configure_session(app)
+
+        app.add_url_rule("/oauth/login", "oidc_login", self._login)
+        app.add_url_rule("/oauth/callback", "oidc_callback", self._callback)
+        app.add_url_rule("/oauth/logout", "oidc_logout", self._logout)
+        app.add_url_rule("/custom/admin", "custom_admin", self._admin, methods=["GET", "POST"])
+        app.before_request(self._seed_account_prefs)
+
+        @app.context_processor
+        def _inject() -> dict[str, Any]:  # pylint: disable=unused-variable
+            user = _current_user()
+            return {
+                "oidc_user": user,
+                "oidc_login_url": flask.url_for("oidc_login") if _configured() else None,
+                "oidc_logout_url": flask.url_for("oidc_logout") if user else None,
+            }
+
+        if Preferences.validate_token is not _validate_token:
+            Preferences.validate_token = _validate_token  # type: ignore[method-assign]
+        if Preferences.save is not _preferences_save:
+            Preferences.save = _preferences_save  # type: ignore[method-assign]
+
+        if not _configured():
+            log.warning("oidc: issuer/client_id/client_secret not set -- login disabled")
+        else:
+            try:
+                _discover()
+                log.info("oidc: provider %s ready", cfg.CFG["oidc"]["issuer"])
+            except (urllib.error.URLError, OSError, ValueError) as exc:
+                # keep the plugin installed: search works, login shows 503 until the IdP is reachable
+                log.error("oidc: discovery failed for %s: %s", cfg.CFG["oidc"]["issuer"], exc)
+        return True
+
+    @staticmethod
+    def _configure_session(app: flask.Flask) -> None:
+        session_cfg = cfg.CFG.get("session", {})
+        app.config.update(
+            SESSION_COOKIE_NAME="searxng_oidc",
+            SESSION_COOKIE_HTTPONLY=True,
+            SESSION_COOKIE_SAMESITE="Lax",
+            SESSION_COOKIE_SECURE=bool(session_cfg.get("cookie_secure", True)),
+            PERMANENT_SESSION_LIFETIME=timedelta(hours=float(session_cfg.get("ttl_hours") or 168)),
+        )
+
+    # -- OIDC flow -----------------------------------------------------------
+
+    def _login(self) -> Any:
+        if not _configured():
+            return self._error(gettext("OIDC login is not configured on this instance."), 503)
+        meta = _discover()
+        if not meta:
+            return self._error(gettext("OIDC login is not configured on this instance."), 503)
+        verifier, challenge = make_pkce()
+        state = secrets.token_urlsafe(24)
+        flask.session["oidc_flow"] = {
+            "verifier": verifier,
+            "state": state,
+            "nonce": secrets.token_urlsafe(24),
+            "next": safe_next(flask.request.args.get("next")),
+        }
+        params = {
+            "response_type": "code",
+            "client_id": cfg.CFG["oidc"]["client_id"],
+            "redirect_uri": self._redirect_uri(),
+            "scope": " ".join(cfg.CFG["oidc"].get("scopes") or ["openid", "profile", "email"]),
+            "state": state,
+            "nonce": flask.session["oidc_flow"]["nonce"],
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        }
+        return flask.redirect(f"{meta['authorization_endpoint']}?{urllib.parse.urlencode(params)}")
+
+    def _callback(self) -> Any:
+        flow = flask.session.pop("oidc_flow", None)
+        state = flask.request.args.get("state", "")
+        if not flow or not hmac.compare_digest(state, str(flow.get("state", ""))):
+            return self._error(gettext("Login failed: state mismatch (cookies blocked or session expired)."), 400)
+        code = flask.request.args.get("code")
+        error = flask.request.args.get("error")
+        if not code:
+            log.warning("oidc: provider returned error=%s", error)
+            return self._error(gettext("Login failed: the provider did not return an authorization code."), 502)
+
+        claims = self._exchange(code, flow)
+        if not claims.get("sub"):
+            return self._error(gettext("Login failed: no identity returned by the provider."), 502)
+
+        if not authorize(claims, cfg.CFG.get("authz", {})):
+            log.info("oidc: login denied for sub=%s", claims.get("sub"))
+            return flask.redirect("/?oauth=denied")
+
+        # pylint: disable=import-outside-toplevel
+        from searx.custom import userdb
+
+        sub = str(claims["sub"])
+        try:
+            userdb.get_db().upsert(sub, email=str(claims.get("email") or ""), name=str(claims.get("name") or ""))
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception("oidc: writing the user record failed")
+
+        flask.session.clear()
+        flask.session.permanent = True
+        flask.session["oidc_user"] = {
+            "sub": sub,
+            "email": claims.get("email", ""),
+            "name": claims.get("name") or claims.get("preferred_username") or claims.get("email") or sub,
+            "is_admin": is_admin(claims, cfg.CFG.get("authz", {})),
+            "exp": _user_expires_at(),
+        }
+        log.info("oidc: login ok sub=%s", sub)
+        return flask.redirect(safe_next(str(flow.get("next", "/"))))
+
+    def _logout(self) -> Any:
+        flask.session.clear()
+        end_session = (META or {}).get("end_session_endpoint")
+        if end_session:
+            params = {}
+            redirect_uri = cfg.CFG["oidc"].get("redirect_uri") or ""
+            if redirect_uri:
+                params["post_logout_redirect_uri"] = redirect_uri.rsplit("/oauth/", 1)[0] + "/"
+            return flask.redirect(f"{end_session}?{urllib.parse.urlencode(params)}" if params else end_session)
+        return flask.redirect("/")
+
+    def _exchange(self, code: str, flow: dict[str, Any]) -> dict[str, Any]:
+        meta = _discover()
+        form = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": self._redirect_uri(),
+            "client_id": cfg.CFG["oidc"]["client_id"],
+            "code_verifier": flow["verifier"],
+        }
+        headers: dict[str, str] = {}
+        if cfg.CFG["oidc"].get("token_auth") == "post":
+            form["client_secret"] = str(cfg.CFG["oidc"].get("client_secret") or "")
+        else:
+            headers["Authorization"] = "Basic " + base64.b64encode(
+                f"{cfg.CFG['oidc']['client_id']}:{cfg.CFG['oidc'].get('client_secret') or ''}".encode()
+            ).decode()
+        try:
+            tok = _http_json("POST", str(meta["token_endpoint"]), data=form, headers=headers, form=True)
+        except urllib.error.HTTPError as exc:
+            # never log the body: it may echo the client credentials
+            log.error("oidc: token endpoint returned HTTP %s", exc.code)
+            return {}
+        access_token = tok.get("access_token", "")
+        userinfo = meta.get("userinfo_endpoint")
+        if userinfo and access_token:
+            try:
+                return _http_json("GET", str(userinfo), headers={"Authorization": f"Bearer {access_token}"})
+            except urllib.error.HTTPError as exc:
+                log.error("oidc: userinfo endpoint returned HTTP %s", exc.code)
+            except urllib.error.URLError as exc:
+                log.error("oidc: userinfo failed: %s", exc)
+        # fallback: unverified id_token payload (only when there is no userinfo endpoint)
+        return jwt_payload(tok.get("id_token", ""))
+
+    def _redirect_uri(self) -> str:
+        return str(cfg.CFG["oidc"].get("redirect_uri") or "") or flask.url_for("oidc_callback", _external=True)
+
+    # -- preferences sync ----------------------------------------------------
+
+    def _seed_account_prefs(self) -> None:
+        """Apply the account's stored preferences when the browser has none.
+
+        Runs after webapp's ``pre_request`` (plugin hooks are registered
+        later), so the request's preferences were already built from the
+        cookies -- we only overwrite them if the user is logged in, has no
+        local preference cookies and the URL carries no ``preferences``
+        argument (shared-preference links must keep working).
+        """
+
+        try:
+            user = _current_user()
+            if not user:
+                return
+
+            # pylint: disable=import-outside-toplevel
+            from searx.extended_types import sxng_request
+
+            prefs = sxng_request.preferences
+            if flask.request.args.get("preferences") or flask.request.form.get("preferences"):
+                return  # a shared preferences link is in use
+
+            # "does this browser know SearXNG preferences?" -- the cookies set
+            # by Preferences.save(); without any of them we assume a fresh
+            # device / cleared cookies and seed from the account.
+            has_local_prefs = any(
+                key in flask.request.cookies
+                for key in ("categories", "language", "locale", "autocomplete", "tokens", "method")
+            )
+            if has_local_prefs:
+                return
+
+            # pylint: disable=import-outside-toplevel
+            from searx.custom import userdb
+
+            stored = userdb.get_db().load_prefs(user["sub"])
+            if not stored:
+                return
+            prefs.parse_encoded_data(stored)
+            # re-calculate the plugin set derived from the (now changed) prefs
+            # -- this replicates webapp.pre_request's user_plugins block; if
+            # upstream changes that logic, this copy needs a refresh (FORK.md
+            # upgrade checklist).
+            # pylint: disable=import-outside-toplevel
+            import searx.plugins
+
+            sxng_request.user_plugins = []  # type: ignore[union-attr]
+            allowed = prefs.plugins.get_enabled()
+            disabled = prefs.plugins.get_disabled()
+            for plugin in searx.plugins.STORAGE:
+                if (plugin.id not in disabled) or plugin.id in allowed:
+                    sxng_request.user_plugins.append(plugin.id)  # type: ignore[union-attr]
+            log.debug("oidc: seeded preferences for sub=%s", user["sub"])
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception("oidc: seeding account preferences failed")
+
+    # -- admin page (searx/custom/templates/simple/custom_admin.html) --------
+
+    def _admin(self) -> Any:
+        user = _current_user()
+        if not user:
+            return flask.redirect(flask.url_for("oidc_login", next="/custom/admin"))
+        if not user.get("is_admin"):
+            return self._error(gettext("This page is reserved for instance administrators."), 403)
+
+        # pylint: disable=import-outside-toplevel
+        from searx.custom import userdb
+        from searx.custom import cache_backend
+
+        message = ""
+        error = ""
+
+        if flask.request.method == "POST":
+            token = flask.request.form.get("csrf", "")
+            if not hmac.compare_digest(token, _csrf_token()):
+                return self._error(gettext("Invalid CSRF token, please retry."), 400)
+
+            action = flask.request.form.get("action", "")
+            if action == "clear_cache":
+                backend = cache_backend.get_backend()
+                if backend is None:
+                    error = gettext("The search cache is not active.")
+                else:
+                    backend.clear()
+                    message = gettext("The search cache has been cleared.")
+                    log.info("oidc admin: cache cleared by sub=%s", user["sub"])
+            elif action == "save_rights":
+                db = userdb.get_db()
+                # every row carries a "present:<sub>" marker; unchecked
+                # checkboxes are absent from the form, so the rights are read
+                # from the form with a default of "off"
+                for form_key in list(flask.request.form):
+                    if not form_key.startswith("present:"):
+                        continue
+                    sub = form_key[len("present:"):]
+                    if not sub:
+                        continue
+                    enabled = flask.request.form.get(f"rights:{sub}", "") == "on"
+                    db.set_token_rights(sub, enabled)
+                # drop cached rights so they take effect immediately
+                _rights_cache.clear()
+                message = gettext("Engine token rights have been updated.")
+                log.info("oidc admin: token rights updated by sub=%s", user["sub"])
+
+        db = userdb.get_db()
+        users = db.list_users()
+
+        def _fmt(ts: Any) -> str:
+            if not ts:
+                return "—"
+            return time.strftime("%Y-%m-%d %H:%M", time.localtime(int(ts)))
+
+        view_users = [
+            {
+                "sub": u["sub"],
+                "email": u["email"],
+                "name": u["name"],
+                "first_seen": _fmt(u["first_seen"]),
+                "last_login": _fmt(u["last_login"]),
+                "token_rights": bool(u["token_rights"]),
+            }
+            for u in users
+        ]
+        # pylint: disable=import-outside-toplevel
+        from searx.webapp import render  # late import: the webapp is fully loaded when a request runs
+
+        return render(
+            'custom_admin.html',
+            users=view_users,
+            me=user,
+            message=message,
+            error=error,
+            csrf_token=_csrf_token(),
+        )
+
+    # -- error page ----------------------------------------------------------
+
+    def _error(self, message: str, status: int) -> Any:
+        title = gettext("Sign-in")
+        back = gettext("Back to search")
+        html = (
+            "<!doctype html><html><head><meta charset='utf-8'><title>" + html_escape(title) + "</title></head>"
+            "<body style='font-family:system-ui,sans-serif;max-width:40rem;margin:15% auto;line-height:1.5'>"
+            "<h2>" + html_escape(message) + "</h2><p><a href='/'>" + html_escape(back) + "</a></p></body></html>"
+        )
+        return flask.make_response(html, status)
