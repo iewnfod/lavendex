@@ -1,0 +1,256 @@
+# FORK.md — this SearXNG fork
+
+This repository is a **private fork of SearXNG** that is never proposed
+upstream.  It carries three customizations on top of upstream master:
+
+1. **Custom UI** — theme patches (lavender Google-ish look, site names in
+   results, query highlighting, custom logo/favicon), migrated from the old
+   `searxng-custom` asset repository.
+2. **Kernel-level search cache** — repeated searches are answered from a
+   server-side cache without contacting the engines (protects the quota of
+   the free API-based engines).  Replaces the old nginx 30-minutes page cache.
+3. **OIDC user system** — login via any OpenID Connect SSO; per-user
+   "engine token" rights replace handing out the engine token to every
+   browser; preferences sync to the user's account.
+
+The **prime directive** of this fork: keep the diff against upstream so
+small and so concentrated that `git merge upstream/master` is routine
+business, not a rewrite.
+
+---
+
+## 1. Compatibility architecture
+
+All fork code lives in places upstream will never touch:
+
+| What | Where | Upstream conflict risk |
+|---|---|---|
+| All fork Python code | `searx/custom/` (new package) | **none** (upstream has no such directory) |
+| Flask integration | **2 lines** in `searx/webapp.py` (`searx.custom.install(app)`), marked with `# --- iex-custom: ...` | only if upstream rewrites that exact spot; resolution = keep the lines |
+| Template override | `searx/custom/templates/simple/base.html` + `custom_admin.html`, injected via a Jinja `ChoiceLoader` | upstream template files stay untouched |
+| Static assets | `searx/static/custom.css`, `custom.js`, `themes/simple/img/custom-*.png`, `search-logo.png` (new file names) | none (upstream has no such files) |
+| Custom engines | `searx/engines/serper.py`, `searx/engines/braveapi_patched.py` (new files) | only if upstream ever adds files with the same names |
+| Runtime patches | monkey-patches of `Preferences.validate_token` and `Preferences.save` (installed at runtime by the plugin) | none (no source file is modified) |
+| Feature switches | instance `settings.yml` (`plugins:` section, new FQNs `searx.custom.*`) | none (deployment config, not in this repo) |
+
+Runtime hooks deliberately use monkey-patching instead of editing upstream
+files — a patched method survives upstream refactors of everything *around*
+it, which file edits do not.
+
+### The single extension point in webapp.py
+
+```python
+# --- iex-custom: fork extension point (keep these lines on upstream merges) ---
+import searx.custom  # pylint: disable=ungrouped-imports
+
+searx.custom.install(app)
+# --- end of fork extension point ---
+```
+
+`install(app)` (in `searx/custom/__init__.py`) prepends the fork template
+directory to the Jinja loader and registers the dynamic asset route.  The
+features themselves are ordinary SearXNG plugins activated by the instance
+settings (see §5).
+
+## 2. Modules
+
+```
+searx/custom/
+├── __init__.py        install(app): template override loader, asset route
+├── cfg.py             /etc/searxng/custom.toml + env overrides (never raises)
+├── assets.py          /custom/assets/<file>  serves runtime-mounted files
+├── cache_backend.py   KV storage: Valkey (valkeydb) or SQLite (ExpireCache)
+├── cache_plugin.py    the search result cache plugin
+├── userdb.py          user database (SQLiteAppl): sub, email, token_rights, prefs
+├── oidc_plugin.py     OIDC login, token rights, admin page, prefs sync
+├── custom.toml.example
+└── templates/simple/
+    ├── base.html      upstream base.html + 4 fork patches (see file header)
+    └── custom_admin.html
+```
+
+Unit tests: `tests/unit/custom/` (run together with the rest of the suite,
+see §4).
+
+## 3. Features in detail
+
+### 3.1 Search result cache (`searx.custom.cache_plugin`)
+
+- Works on the **result container** level: HTML, JSON, CSV and RSS output all
+  benefit, and POST searches are cached too (an HTTP-level cache can only do
+  GET).
+- Cache key = SearXNG version + payload version + query + pageno + time range
+  + safe-search + language + engine list + engine_data (paging tokens) + set
+  of active plugins.  The engine list is what separates logged-in
+  token-users from anonymous users — token-engine results can never leak
+  into anonymous cache entries (safer than the old nginx `$cookie_tokens`
+  cache key).
+- Hits restore the container and skip **all** engine requests
+  (`pre_search` returns `False`).  `unresponsive_engines` and timings are
+  not cached.
+- The version parts of the key invalidate the whole cache on upgrades —
+  stale pickled result objects cannot poison a new release.
+- Not cached: external bangs (they redirect), searches with a user
+  `timeout_limit`, payloads above `max_value_bytes`.
+- Backend: `auto` picks Valkey when `valkey.url` is configured and reachable
+  (shared across workers), otherwise SQLite (`ExpireCache`, WAL — one file
+  per fork, truncating it can't touch other SearXNG DBs).
+- Response header `X-SXNG-Cache: HIT|MISS|BYPASS` for debugging.
+
+### 3.2 OIDC user system (`searx.custom.oidc_plugin`)
+
+- `/oauth/login`, `/oauth/callback`, `/oauth/logout` — PKCE (S256), state,
+  back-channel code exchange, identity from the provider's userinfo endpoint
+  over TLS.  Works with any OIDC provider (endpoints via discovery).
+- The SSO's `sub` claim is the **unique key** of the user record
+  (`searx/custom userdb`, SQLite).  No passwords, no user table to manage.
+- **Engine tokens**: a logged-in user with `token_rights` (per-user flag in
+  the DB) passes `Preferences.validate_token` — they use braveapi/serper
+  without ever seeing the engine tokens (those stay in settings.yml on the
+  server).  Rights are checked live (60 s in-process cache), so flipping a
+  switch on the admin page takes effect quickly.
+- `/custom/admin` (admins only, declared in `[authz] admins`): user list,
+  per-user token-rights switches, "clear the search cache" button.  CSRF
+  token in the session.
+- **Preferences sync**: saving preferences while logged in stores the
+  serialized prefs in the user DB (on top of the normal browser cookie);
+  a logged-in request from a browser without preference cookies gets the
+  account's prefs seeded.  Local cookies always win over the stored prefs.
+- Graceful degradation: without `[oidc]` config the plugin logs a warning,
+  search works, no login button is rendered, `/oauth/login` answers 503.
+
+### 3.3 Custom UI
+
+- `base.html` (in the override directory) = upstream's current `base.html`
+  + four patches, all listed in the file header.  `custom.css` /
+  `custom.js` are plain additional assets; the DOM they rely on is produced
+  by the patched `base.html`.
+- `site-names.js` is **not** part of this repo: it is built by the
+  [why-no-site-names] project and synced on the server into the directory
+  from `[assets] dir`; the plugin serves it under
+  `/custom/assets/site-names.js` (WhiteNoise only indexes files present at
+  process start, so runtime-mounted files need this route).  `custom.js`
+  degrades silently when it is absent.
+
+[why-no-site-names]: https://github.com/iewnfod/why-no-site-names
+
+## 4. Upgrading from upstream
+
+```bash
+git remote add upstream https://github.com/searxng/searxng   # once
+git fetch upstream
+git merge upstream/master
+```
+
+Expected conflicts — there are only two places that can conflict at all:
+
+1. `searx/webapp.py` around the `# --- iex-custom` block → resolution is
+   always "keep our three lines", re-inserted wherever `app` is created.
+2. `searx/engines/serper.py` / `braveapi_patched.py` — only if upstream
+   introduces files with identical names.  If upstream ships its own serper
+   engine, consider dropping ours and switching the instance settings.
+
+After the merge:
+
+```bash
+# 1. run the tests (46 fork tests + the whole upstream suite)
+uv venv .venv && uv pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m nose2 -s tests/unit
+```
+
+2. Walk through the **upgrade checklist** (the few places that replicate
+   upstream internals instead of patching files):
+
+   - [ ] **base.html re-patch**: `diff searx/templates/simple/base.html
+         searx/custom/templates/simple/base.html` — if upstream changed its
+         base.html, port the changes into the override copy (the four fork
+         patches are listed at the top of the file).
+   - [ ] **user_plugins copy**: `searx/custom/oidc_plugin.py`
+         (`_seed_account_prefs`) re-implements the small `user_plugins` block
+         from `webapp.pre_request`; diff that block and keep the copy in sync.
+   - [ ] **engine interfaces**: compare `searx/engines/serper.py` with a
+         comparable upstream engine (e.g. `braveapi.py`) and
+         `braveapi_patched.py` with `searx/engines/braveapi.py` when upstream
+         reworks engine request/response signatures.  The unit tests will
+         usually catch breakage here.
+   - [ ] **ResultContainer layout**: if upstream renames fields used in
+         `searx.custom.cache_plugin.snapshot_container` / `restore_container`
+         (or `AnswerSet`), the fork tests fail — fix the snapshot, bump
+         `PAYLOAD_VERSION` to invalidate old cache entries.
+   - [ ] **custom.css selectors**: if upstream changed the DOM that
+         `custom.css` targets, adjust the selectors (same as the old
+         UPGRADE.md workflow).
+
+3. Build & deploy (see §5).  Because the cache key contains the SearXNG
+   version, a new deployment starts with a cold cache automatically.
+
+## 5. Deployment
+
+**This fork must run from its own image** (it modifies the application
+itself) — the previous setup of mounting files into the stock image no
+longer applies:
+
+```bash
+docker build -f container/Dockerfile -t <your-registry>/searxng-fork:latest .
+# or: point Dokploy at this repository and build from container/Dockerfile
+```
+
+Instance configuration (all of it stays **outside** this public repo —
+secrets live on the server):
+
+- `/etc/searxng/settings.yml` — as before (engines, weights, API keys,
+  engine tokens, `use_default_settings`, ...).  Add the fork plugins to the
+  `plugins:` section (remember: this section *replaces* the defaults, so
+  list the stock plugins you want as well):
+
+  ```yaml
+  plugins:
+    # ... stock plugins ...
+    searx.custom.cache_plugin.SXNGPlugin:
+      active: true
+    searx.custom.oidc_plugin.SXNGPlugin:
+      active: true
+  ```
+
+  The `engine:` fields `serper` and `braveapi_patched` resolve to the fork's
+  engine modules; keep `tokens: [...]` on them — anonymous users stay locked
+  out, logged-in users with rights get in via the OIDC plugin.
+
+- `/etc/searxng/custom.toml` — fork configuration, template:
+  `searx/custom/custom.toml.example`.  For secrets prefer the environment
+  variables (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
+  `OIDC_REDIRECT_URI`, `SEARXNG_CUSTOM_DATA_DIR`).
+
+- **Volumes to mount** (persistence):
+
+  | Mount | Content |
+  |---|---|
+  | `<data-dir>/` (`SEARXNG_CUSTOM_DATA_DIR`, default `/etc/searxng/custom-data`) | `users.db` (accounts + rights + prefs), `cache.db` (SQLite cache backend) |
+  | `/etc/searxng/custom-assets/` (`[assets] dir`) | `site-names.js` (synced by the server cron job from the why-no-site-names repo) |
+
+- **Valkey**: with `valkey:` configured in settings.yml the cache (and the
+  limiter) use it automatically (`[cache] backend = "auto"`); without Valkey
+  the cache silently uses SQLite.
+
+- **Remove the nginx cache layer**: the old `proxy_cache` block for
+  `/search` is superseded by the kernel cache — drop it (keep a plain
+  reverse proxy if you use nginx for TLS).  Verify with
+  `curl -sD- 'http://.../search?q=foo&format=json' | grep -i x-sxng-cache`
+  (first request `MISS`, second `HIT`).
+
+- Engine notes for this instance: `serper` (Google SERP via serper.dev) and
+  `braveapi_patched` (= stock braveapi + locale passthrough for
+  `search_lang`/`country`) — `brave` (HTML scraping) stays as anonymous
+  fallback engine.
+
+## 6. Development
+
+```bash
+uv venv .venv
+uv pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/python -m nose2 -s tests/unit          # whole suite (incl. fork tests)
+.venv/bin/python -m nose2 -s tests/unit/custom   # fork tests only
+SEARXNG_SETTINGS_PATH=... .venv/bin/python -m searx.webapp   # local instance
+```
+
+Smoke test the cache: search twice and watch the `X-SXNG-Cache` header.
