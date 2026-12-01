@@ -67,6 +67,7 @@ from flask_babel import gettext
 from searx.plugins import Plugin, PluginInfo
 from searx.preferences import Preferences
 from searx.custom import cfg
+from searx.custom.utils import oidc_i18n
 
 PLUGIN_ID = "oidcuser"
 HTTP_TIMEOUT = 10
@@ -82,37 +83,6 @@ META: dict[str, Any] = {}  # OIDC discovery document
 _orig_validate_token = Preferences.validate_token
 _orig_preferences_save = Preferences.save
 _rights_cache: dict[str, tuple[bool, float]] = {}
-
-_I18N: dict[str, dict[str, str]] = {
-    # UI strings of the fork that have no upstream translations: upstream
-    # SearXNG has no login system, so msgids like "Login"/"Logout" do not
-    # exist in its catalogs.  Instead of patching the generated .po files
-    # (upstream files -> merge conflicts), the fork carries this tiny table.
-    # Unknown languages fall back to the English original.
-    "zh": {
-        "Login": "登录",
-        "Logout": "退出登录",
-        "Preferences": "首选项",
-        "Administration": "管理",
-        "Account": "账户",
-    },
-}
-
-
-def oidc_i18n(text: str) -> str:
-    """Translate a fork UI string according to the current request locale."""
-
-    locale = None
-    try:
-        # pylint: disable=import-outside-toplevel
-        from flask_babel import get_locale
-
-        locale = get_locale()
-    except Exception:  # pylint: disable=broad-exception-caught
-        pass
-    lang = str(locale or "").replace("_", "-").split("-")[0]
-    return _I18N.get(lang, {}).get(text, text)
-
 
 # ---------------------------------------------------------------------------
 # pure helpers (unit-testable)

@@ -76,9 +76,35 @@ def install(app: flask.Flask) -> None:
         log.exception("searx.custom: loading the configuration failed -- using defaults")
 
     _install_template_override(app)
+    _install_template_fallbacks(app)
     _install_info_pages()
 
     log.info("searx.custom installed (template override dir: %s)", TEMPLATES_DIR)
+
+
+def _install_template_fallbacks(app: flask.Flask) -> None:
+    """Register Jinja fallbacks for the fork template globals.
+
+    The fork templates (e.g. ``simple/base.html``) use ``oidc_i18n()`` and
+    the ``oidc_*`` variables unconditionally.  The real values come from
+    ``searx.custom.oidc_plugin`` when it is activated in the instance's
+    ``settings.yml``; on instances that do not enable the plugin (e.g. the
+    stock settings.yml template created by the container entrypoint) the
+    templates would render with undefined names and crash with a 500.
+    Register inert fallbacks here: ``oidc_i18n`` translates, the rest are
+    off.  The plugin overwrites them when its ``init()`` runs -- it
+    re-registers ``oidc_i18n`` on the same globals and its context
+    processor injects per-request ``oidc_*`` values, which take precedence
+    over Jinja globals.
+    """
+
+    # pylint: disable=import-outside-toplevel
+    from searx.custom.utils import oidc_i18n
+
+    app.jinja_env.globals["oidc_i18n"] = oidc_i18n
+    app.jinja_env.globals["oidc_user"] = None
+    app.jinja_env.globals["oidc_login_url"] = None
+    app.jinja_env.globals["oidc_logout_url"] = None
 
 
 def _install_template_override(app: flask.Flask) -> None:
