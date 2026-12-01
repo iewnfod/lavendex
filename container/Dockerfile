@@ -1,5 +1,9 @@
 FROM docker.io/searxng/base:searxng-builder AS builder
 
+ARG VERSION="unknown"
+ARG VCS_URL="unknown"
+ARG VCS_REVISION="unknown"
+
 COPY ./requirements.txt ./requirements-server.txt ./
 
 ENV UV_NO_MANAGED_PYTHON="true"
@@ -15,6 +19,18 @@ RUN --mount=type=cache,id=uv,target=/root/.cache/uv set -eux -o pipefail; \
 
 COPY --exclude=./searx/version_frozen.py ./searx/ ./searx/
 
+# The release tooling generates searx/version_frozen.py on the host before
+# running docker build (utils/lib_sxng_container.sh runs "python -m
+# searx.version freeze").  The file is not part of the git repository (see
+# .gitignore), so a plain `docker build` from a fresh clone (Dokploy, forks,
+# ...) fails with "/searx/version_frozen.py: not found".  Generate it in the
+# builder stage instead; the values are the same ones the freeze command
+# writes (see searx/version.py).
+RUN set -eux; \
+    printf 'VERSION_STRING = "%s"\nVERSION_TAG = "%s"\nDOCKER_TAG = "%s"\nGIT_URL = "%s"\nGIT_BRANCH = "%s"\n' \
+        "$VERSION" "$VERSION" "$VERSION" "$VCS_URL" "$VCS_REVISION" \
+        > ./searx/version_frozen.py
+
 RUN set -eux -o pipefail; \
     python -m compileall -q -f -j 0 --invalidation-mode=unchecked-hash ./searx/; \
     find ./searx/static/ -type f \
@@ -29,7 +45,6 @@ FROM docker.io/searxng/base:searxng AS dist
 COPY --chown=977:977 --from=builder /usr/local/searxng/.venv/ ./.venv/
 COPY --chown=977:977 --from=builder /usr/local/searxng/searx/ ./searx/
 COPY --chown=977:977 ./container/ ./
-COPY --chown=977:977 ./searx/version_frozen.py ./searx/
 
 ARG CREATED="0001-01-01T00:00:00Z"
 ARG VERSION="unknown"
