@@ -243,6 +243,24 @@ secrets live on the server):
   `search_lang`/`country`) — `brave` (HTML scraping) stays as anonymous
   fallback engine.
 
+### License compliance (AGPL-3.0)
+
+- **Deploy only what is pushed.**  AGPL §13: anyone interacting with the
+  instance over the network may request the corresponding source.  The
+  fork repository is public, so the obligation is satisfied as long as
+  the deployed image is built from a commit that exists in the public
+  repository — make "push before deploy / deploy from git" part of the
+  release routine.
+- The footer's "Source code" link (from `GIT_URL` of the checkout) points
+  at the fork repository and is kept on purpose — do not remove it.
+- The only upstream file modified is `searx/webapp.py`; the extension
+  point block carries the modification notice (AGPL §5a).  All new files
+  are AGPL-3.0-or-later like the rest of the repository.
+- The fork's data practices (user records, prefs sync, cache) are
+  documented for users on the instance's privacy page: set
+  `general.privacypolicy_url: /custom/privacy` in settings.yml — the
+  footer then links the page served by the oidc plugin.
+
 ## 6. Development
 
 ```bash

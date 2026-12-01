@@ -42,6 +42,16 @@ class TestUserDB(CustomTestEnv):
         self.assertFalse(self.db.get_token_rights("unknown"))
         self.assertFalse(self.db.set_token_rights("unknown", True))
 
+    def test_delete_user(self):
+        self.db.upsert("sub-1", email="a@b.c")
+        self.db.save_prefs("sub-1", "prefs")
+        self.assertTrue(self.db.delete_user("sub-1"))
+        self.assertIsNone(self.db.get_user("sub-1"))
+        self.assertFalse(self.db.get_token_rights("sub-1"))
+        self.assertIsNone(self.db.load_prefs("sub-1"))
+        # deleting an unknown user returns False, does not raise
+        self.assertFalse(self.db.delete_user("sub-1"))
+
     def test_prefs_roundtrip(self):
         self.assertIsNone(self.db.load_prefs("sub-1"))
         self.db.save_prefs("sub-1", "encoded-prefs-1")

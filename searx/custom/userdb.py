@@ -143,6 +143,14 @@ class UserDB(SQLiteAppl):
             cur = conn.execute("UPDATE users SET token_rights = ? WHERE sub = ?", (1 if allowed else 0, sub))
         return bool(cur.rowcount)
 
+    def delete_user(self, sub: str) -> bool:
+        """Remove the whole user record of ``sub`` (admin page / GDPR-style
+        erasure request).  Returns whether a row was deleted."""
+
+        with self.DB as conn:
+            cur = conn.execute("DELETE FROM users WHERE sub = ?", (sub,))
+        return bool(cur.rowcount)
+
     def save_prefs(self, sub: str, prefs: str) -> None:
         """Store the serialized preferences of ``sub``."""
 

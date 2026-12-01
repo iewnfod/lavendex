@@ -341,6 +341,7 @@ class SXNGPlugin(Plugin):
         app.add_url_rule("/oauth/callback", "oidc_callback", self._callback)
         app.add_url_rule("/oauth/logout", "oidc_logout", self._logout)
         app.add_url_rule("/custom/admin", "custom_admin", self._admin, methods=["GET", "POST"])
+        app.add_url_rule("/custom/privacy", "custom_privacy", self._privacy)
         app.before_request(self._seed_account_prefs)
 
         @app.context_processor
@@ -567,6 +568,7 @@ class SXNGPlugin(Plugin):
         from searx.custom import userdb
         from searx.custom import cache_backend
 
+        db = userdb.get_db()
         message = ""
         error = ""
 
@@ -584,6 +586,18 @@ class SXNGPlugin(Plugin):
                     backend.clear()
                     message = gettext("The search cache has been cleared.")
                     log.info("oidc admin: cache cleared by sub=%s", user["sub"])
+            elif action == "delete_user":
+                sub = flask.request.form.get("sub", "")
+                if not sub:
+                    error = gettext("Missing user key.")
+                elif sub == user["sub"]:
+                    error = gettext("You cannot delete your own account here.")
+                elif db.delete_user(sub):
+                    _rights_cache.pop(sub, None)
+                    message = gettext("The user record has been deleted.")
+                    log.info("oidc admin: user %s deleted by sub=%s", sub, user["sub"])
+                else:
+                    error = gettext("Unknown user.")
             elif action == "save_rights":
                 db = userdb.get_db()
                 # every row carries a "present:<sub>" marker; unchecked
@@ -622,9 +636,9 @@ class SXNGPlugin(Plugin):
             for u in users
         ]
         # pylint: disable=import-outside-toplevel
-        from searx.webapp import render  # late import: the webapp is fully loaded when a request runs
+        from searx.custom.utils import webapp_render
 
-        return render(
+        return webapp_render(
             'custom_admin.html',
             users=view_users,
             me=user,
@@ -632,6 +646,20 @@ class SXNGPlugin(Plugin):
             error=error,
             csrf_token=_csrf_token(),
         )
+
+    # -- privacy policy page ---------------------------------------------------
+
+    def _privacy(self) -> Any:
+        """The instance's privacy statement (template custom_privacy.html).
+
+        Point ``general.privacypolicy_url`` in settings.yml at
+        ``/custom/privacy`` to get a "Privacy policy" link in the footer.
+        """
+
+        # pylint: disable=import-outside-toplevel
+        from searx.custom.utils import webapp_render
+
+        return webapp_render('custom_privacy.html')
 
     # -- error page ----------------------------------------------------------
 
