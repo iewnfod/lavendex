@@ -1058,8 +1058,8 @@ img.logo {
 #account_box details.account_menu { position: relative; }
 #account_box .avatar_btn {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   overflow: hidden;
   cursor: pointer;
@@ -1087,7 +1087,7 @@ img.logo {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 1.15rem;
+  font-size: .95rem;
   font-weight: 600;
   line-height: 1;
 }
@@ -1097,7 +1097,7 @@ img.logo {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  min-width: 16rem;
+  min-width: 17rem;
   padding: .9rem .9rem .7rem;
   border-radius: 14px;
   background: var(--color-header-background, #fff);
@@ -1105,6 +1105,32 @@ img.logo {
   box-shadow: 0 4px 18px rgba(0, 0, 0, .16), 0 1px 4px rgba(0, 0, 0, .10);
   border: 1px solid var(--color-result-border, rgba(0, 0, 0, .06));
   white-space: nowrap;
+}
+
+/* header: big avatar above name/e-mail (Google account menu style) */
+#account_box .account_header {
+  padding: .2rem .4rem .8rem;
+  border-bottom: 1px solid var(--color-result-border, rgba(0, 0, 0, .08));
+  margin-bottom: .5rem;
+}
+#account_box .account_avatar_big {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin-bottom: .5rem;
+  background: var(--color-btn-background, #A892C7);
+  color: var(--color-btn-font, #fff);
+}
+#account_box .account_avatar_big img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#account_box .account_avatar_big .avatar_letter {
+  font-size: 1.5rem;
 }
 #account_box .account_name {
   margin: 0 .2rem .1rem;
@@ -1114,22 +1140,30 @@ img.logo {
   text-overflow: ellipsis;
 }
 #account_box .account_email {
-  margin: 0 .2rem .8rem;
-  padding-bottom: .7rem;
-  border-bottom: 1px solid var(--color-result-border, rgba(0, 0, 0, .08));
+  margin: 0;
   opacity: .65;
   font-size: .85rem;
   max-width: 15rem;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* menu items: icon + label */
 #account_box .account_dropdown a {
-  display: block;
-  padding: .45rem .7rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .5rem .7rem;
   border-radius: 8px;
   text-decoration: none;
   color: inherit;
   font-weight: 500;
+}
+#account_box .account_dropdown a svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  opacity: .8;
 }
 #account_box .account_dropdown a:hover,
 #account_box .account_dropdown a:focus-visible {
@@ -1157,7 +1191,7 @@ img.logo {
 @media (max-width: 40em) {
   #account_box { top: 10px; right: 10px; gap: .45rem; }
   #account_box .avatar_btn,
-  #account_box .icon_btn { width: 34px; height: 34px; }
-  #account_box .avatar_letter { font-size: 1rem; }
+  #account_box .icon_btn { width: 30px; height: 30px; }
+  #account_box .avatar_letter { font-size: .85rem; }
   #account_box .login_btn { padding: .55rem 1.2rem; font-size: .95rem; }
 }

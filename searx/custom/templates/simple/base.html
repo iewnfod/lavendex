@@ -45,7 +45,7 @@
   <link title="{{ instance_name }}" type="application/opensearchdescription+xml" rel="search" href="{{ opensearch_url }}">
   {% endblock %}
   {#- fork patch 1: custom stylesheet, site names (runtime asset), custom JS -#}
-  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=11" type="text/css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=12" type="text/css">
   <script src="{{ url_for('custom_assets', filename='site-names.js') }}?v=4"></script>
   <script src="{{ url_for('static', filename='custom.js') }}?v=8"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
@@ -74,7 +74,7 @@
   <div id="account_box">
     {%- if oidc_user -%}
       <details class="account_menu" id="account_menu">
-        <summary class="avatar_btn" title="{{ oidc_user.name }}" aria-label="{{ _('Account') }}">
+        <summary class="avatar_btn" title="{{ oidc_user.name }}" aria-label="{{ oidc_i18n('Account') }}">
           {%- if oidc_user.picture -%}
             <img src="{{ oidc_user.picture }}" alt="" referrerpolicy="no-referrer">
           {%- else -%}
@@ -82,17 +82,29 @@
           {%- endif -%}
         </summary>
         <div class="account_dropdown" role="menu">
-          <p class="account_name">{{ oidc_user.name }}</p>
-          {%- if oidc_user.email %}<p class="account_email">{{ oidc_user.email }}</p>{% endif -%}
-          <a class="account_item" href="{{ _prefs_url() }}" role="menuitem">{{ _('Preferences') }}</a>
-          {%- if oidc_user.is_admin %}<a class="account_item" href="{{ url_for('custom_admin') }}">{{ _('Administration') }}</a>{% endif -%}
-          <a class="account_item account_signout" href="{{ oidc_logout_url }}" role="menuitem">{{ _('Logout') }}</a>
+          <div class="account_header">
+            <span class="account_avatar_big" aria-hidden="true">
+              {%- if oidc_user.picture -%}
+                <img src="{{ oidc_user.picture }}" alt="" referrerpolicy="no-referrer">
+              {%- else -%}
+                <span class="avatar_letter">{{ (oidc_user.name or oidc_user.email or '?')[:1]|upper }}</span>
+              {%- endif -%}
+            </span>
+            <p class="account_name">{{ oidc_user.name }}</p>
+            {%- if oidc_user.email %}<p class="account_email">{{ oidc_user.email }}</p>{% endif -%}
+          </div>
+          <a class="account_item" href="{{ _prefs_url() }}" role="menuitem">{{ icon_big('settings') }}<span>{{ oidc_i18n('Preferences') }}</span></a>
+          {%- if oidc_user.is_admin %}<a class="account_item" href="{{ url_for('custom_admin') }}">{{ oidc_i18n('Administration') }}</a>{% endif -%}
+          <a class="account_item account_signout" href="{{ oidc_logout_url }}" role="menuitem">
+            <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M320 176v-40a40 40 0 0 0-40-40H88a40 40 0 0 0-40 40v240a40 40 0 0 0 40 40h192a40 40 0 0 0 40-40v-40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path d="m384 176 80 80-80 80M191 256h273" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg>
+            <span>{{ oidc_i18n('Logout') }}</span>
+          </a>
         </div>
       </details>
     {%- else -%}
-      <a href="{{ _prefs_url() }}" class="icon_btn" title="{{ _('Preferences') }}" aria-label="{{ _('Preferences') }}">{{ icon_big('settings') }}</a>
+      <a href="{{ _prefs_url() }}" class="icon_btn" title="{{ oidc_i18n('Preferences') }}" aria-label="{{ oidc_i18n('Preferences') }}">{{ icon_big('settings') }}</a>
       {%- if oidc_login_url -%}
-        <a href="{{ oidc_login_url }}" class="login_btn">{{ icon_big('person') }}<span>{{ _('Login') }}</span></a>
+        <a href="{{ oidc_login_url }}" class="login_btn">{{ icon_big('people') }}<span>{{ oidc_i18n('Login') }}</span></a>
       {%- endif -%}
     {%- endif -%}
   </div>
