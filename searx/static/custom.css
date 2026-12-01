@@ -1003,10 +1003,13 @@ img.logo {
 
 #account_box {
   position: fixed;
-  top: 10px;
+  top: 16px;
   right: 16px;
   z-index: 3000;
   font-size: .9rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
 }
 
 /* ---------- logged out: pill button ---------- */
@@ -1030,6 +1033,26 @@ img.logo {
   box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
 }
 #account_box .login_btn svg { width: 1.25rem; height: 1.25rem; }
+
+/* ---------- logged out: round gear button -> preferences ---------- */
+#account_box .icon_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--color-base-font, #555);
+  opacity: .75;
+  background: transparent;
+  transition: background .15s ease, opacity .15s ease;
+}
+#account_box .icon_btn:hover,
+#account_box .icon_btn:focus-visible {
+  opacity: 1;
+  background: var(--color-autocomplete-background-hover, rgba(168, 146, 199, .18));
+}
+#account_box .icon_btn svg { width: 1.3rem; height: 1.3rem; }
 
 /* ---------- logged in: round avatar button ---------- */
 #account_box details.account_menu { position: relative; }
@@ -1092,6 +1115,8 @@ img.logo {
 }
 #account_box .account_email {
   margin: 0 .2rem .8rem;
+  padding-bottom: .7rem;
+  border-bottom: 1px solid var(--color-result-border, rgba(0, 0, 0, .08));
   opacity: .65;
   font-size: .85rem;
   max-width: 15rem;
@@ -1110,12 +1135,7 @@ img.logo {
 #account_box .account_dropdown a:focus-visible {
   background: var(--color-autocomplete-background-hover, rgba(168, 146, 199, .18));
 }
-#account_box .account_admin {
-  margin: 0 0 .6rem;
-  border-bottom: 1px solid var(--color-result-border, rgba(0, 0, 0, .08));
-}
 #account_box .account_signout { color: var(--color-result-link-font, #6F4FA0); }
-
 /* click-away closes the open <details> menu (delegated, no framework) */
 body:has(details.account_menu[open])::after {
   content: "";
@@ -1139,8 +1159,9 @@ body:has(details.account_menu[open])::after {
 
 /* ---------- small screens: keep it compact ---------- */
 @media (max-width: 40em) {
-  #account_box { top: 6px; right: 10px; }
-  #account_box .avatar_btn { width: 34px; height: 34px; }
+  #account_box { top: 10px; right: 10px; gap: .45rem; }
+  #account_box .avatar_btn,
+  #account_box .icon_btn { width: 34px; height: 34px; }
   #account_box .avatar_letter { font-size: 1rem; }
   #account_box .login_btn { padding: .55rem 1.2rem; font-size: .95rem; }
 }

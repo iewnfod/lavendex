@@ -45,7 +45,7 @@
   <link title="{{ instance_name }}" type="application/opensearchdescription+xml" rel="search" href="{{ opensearch_url }}">
   {% endblock %}
   {#- fork patch 1: custom stylesheet, site names (runtime asset), custom JS -#}
-  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=10" type="text/css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=11" type="text/css">
   <script src="{{ url_for('custom_assets', filename='site-names.js') }}?v=4"></script>
   <script src="{{ url_for('static', filename='custom.js') }}?v=7"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
@@ -56,12 +56,20 @@
 </head>
 <body class="{{ endpoint }}_endpoint" >
   {%- from 'simple/icons.html' import icon_big -%}
+  {%- macro _prefs_url() -%}
+    {%- if request.args.get('preferences') -%}
+      {{ url_for('preferences') }}?preferences={{ request.args.get('preferences') }}&preferences_preview_only=true
+    {%- else -%}
+      {{ url_for('preferences') }}
+    {%- endif -%}
+  {%- endmacro -%}
   {#- fork patch 4: Google-style top-right account button (searx.custom.oidc_plugin)
 
       Logged in  -> round avatar (OIDC picture claim, or the initial letter as
-                    fallback) with a click-to-open menu (name, e-mail, logout).
-      Logged out -> "Login" pill button.  The About/Donate/Preferences links
-                    stay in the footer.
+                    fallback) with a click-to-open menu (name, e-mail,
+                    preferences, admin link, logout).
+      Logged out -> gear button to the preferences + "Login" pill button.
+      The About/Donate links stay in the footer.
   -#}
   <div id="account_box">
     {%- if oidc_user -%}
@@ -76,12 +84,16 @@
         <div class="account_dropdown" role="menu">
           <p class="account_name">{{ oidc_user.name }}</p>
           {%- if oidc_user.email %}<p class="account_email">{{ oidc_user.email }}</p>{% endif -%}
-          {%- if oidc_user.is_admin %}<a class="account_admin" href="{{ url_for('custom_admin') }}">{{ _('Administration') }}</a>{% endif -%}
-          <a class="account_signout" href="{{ oidc_logout_url }}" role="menuitem">{{ _('Logout') }}</a>
+          <a class="account_item" href="{{ _prefs_url() }}" role="menuitem">{{ _('Preferences') }}</a>
+          {%- if oidc_user.is_admin %}<a class="account_item" href="{{ url_for('custom_admin') }}">{{ _('Administration') }}</a>{% endif -%}
+          <a class="account_item account_signout" href="{{ oidc_logout_url }}" role="menuitem">{{ _('Logout') }}</a>
         </div>
       </details>
-    {%- elif oidc_login_url -%}
-      <a href="{{ oidc_login_url }}" class="login_btn">{{ icon_big('person') }}<span>{{ _('Login') }}</span></a>
+    {%- else -%}
+      <a href="{{ _prefs_url() }}" class="icon_btn" title="{{ _('Preferences') }}" aria-label="{{ _('Preferences') }}">{{ icon_big('settings') }}</a>
+      {%- if oidc_login_url -%}
+        <a href="{{ oidc_login_url }}" class="login_btn">{{ icon_big('person') }}<span>{{ _('Login') }}</span></a>
+      {%- endif -%}
     {%- endif -%}
   </div>
   <main id="main_{{  self._TemplateReference__context.name|replace("simple/", "")|replace(".html", "") }}" class="{{body_class}}">
@@ -135,13 +147,6 @@
       {%- block linkto_donate -%}
         {%- if donation_url -%}
         <a href="{{ donation_url }}" class="link_on_top_donate">{{ icon_big('heart') }}<span>{{ _('Donate') }}</span></a>
-        {%- endif -%}
-      {%- endblock -%}
-      {%- block linkto_preferences -%}
-        {%- if request.args.get('preferences') -%}
-          <a href="{{ url_for('preferences') }}?preferences={{ request.args.get('preferences') }}&preferences_preview_only=true" class="link_on_top_preferences">{{ icon_big('settings') }}<span>{{ _('Preferences') }}</span></a>
-        {%- else -%}
-          <a href="{{ url_for('preferences') }}" class="link_on_top_preferences">{{ icon_big('settings') }}<span>{{ _('Preferences') }}</span></a>
         {%- endif -%}
       {%- endblock -%}
     </nav>
