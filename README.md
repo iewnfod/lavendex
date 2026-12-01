@@ -1,8 +1,11 @@
-# Iewnfod's SearXNG
+# Lavendex
 
-本仓库是 [SearXNG](https://github.com/searxng/searxng) 的定制 fork（自用实例
+Lavendex 是 [SearXNG](https://github.com/searxng/searxng) 的定制 fork（自用实例
 `search.iewnfod.com`），不向上游提交改动。上游项目的完整介绍见
 [README.rst](./README.rst) 与 [searxng.org](https://docs.searxng.org/)。
+
+Lavendex 与 SearXNG 项目没有隶属关系，名称仅用于区分本 fork；代码与上游一致
+采用 AGPL-3.0-or-later。
 
 ## 这个 fork 做了什么
 
@@ -50,8 +53,15 @@ git fetch upstream && git merge upstream/master   # 冲突面≈0
 ## 部署
 
 构建本仓库镜像（`container/Dockerfile`），实例配置（含 API key / 引擎 token
-等 secrets）留在服务器 `/etc/searxng/`，不进本仓库。完整步骤见
-[FORK.md](./FORK.md) 的 Deployment 小节。
+等 secrets）留在服务器 `/etc/searxng/`，不进本仓库。部署时把实例名设为
+`Lavendex`（它决定浏览器标题和 OpenSearch 名称）：
+
+```yaml
+general:
+  instance_name: "Lavendex"
+```
+
+完整步骤见 [FORK.md](./FORK.md) 的 Deployment 小节。
 
 ## 许可证与合规
 

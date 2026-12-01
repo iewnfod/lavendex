@@ -1,8 +1,8 @@
 # Privacy Policy
 
-This instance runs a modified SearXNG fork (login, result cache and UI
-customizations); the complete source code is available at the
-[source repository]({{ GIT_URL }}).
+This instance runs Lavendex, a customized SearXNG fork (login, result cache
+and UI customizations); the complete source code is available at the
+[source repository](https://github.com/iewnfod/lavendex).
 
 ## What is stored when you are not logged in?
 

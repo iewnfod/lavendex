@@ -21,8 +21,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="endpoint" content="{{ endpoint }}">
-  <meta name="description" content="SearXNG — an open metasearch engine">
-  <meta name="keywords" content="SearXNG, search, search engine, metasearch, meta search">
+  <meta name="description" content="Lavendex — an open metasearch engine based on SearXNG">
+  <meta name="keywords" content="Lavendex, search, search engine, metasearch, SearXNG">
   <meta name="generator" content="searxng/{{ searxng_version }}">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noarchive">
@@ -136,8 +136,8 @@
   <footer>
     <div class="footer-left">
     <p>
-    功能来自 {{ instance_name }} - 由 SearXNG 驱动<br>
-        <a href="{{ searxng_git_url }}">源代码</a>
+    功能来自 Lavendex - 基于 SearXNG 开发<br>
+        <a href="https://github.com/iewnfod/lavendex">源代码</a>
         | <a href="https://github.com/searxng/searxng">上游源代码</a>
         | <a href="{{ url_for('info', pagename='privacypolicy') }}">隐私政策</a>
         {% block linkto_about %}| <a href="{{ url_for('info', pagename='about') }}" class="link_on_top_about">关于</a>

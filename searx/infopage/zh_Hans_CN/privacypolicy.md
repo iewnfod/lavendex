@@ -1,7 +1,7 @@
 # 隐私政策
 
-本实例由 SearXNG fork 驱动（带登录、缓存与界面定制），完整源代码见
-[源代码仓库]({{ GIT_URL }})。
+本实例运行的是 Lavendex——SearXNG 的定制 fork（带登录、缓存与界面定制），
+完整源代码见[源代码仓库](https://github.com/iewnfod/lavendex)。
 
 ## 不登录时，我们记录什么？
 

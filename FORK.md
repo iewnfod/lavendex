@@ -1,7 +1,8 @@
-# FORK.md — this SearXNG fork
+# FORK.md — Lavendex
 
-This repository is a **private fork of SearXNG** that is never proposed
-upstream.  It carries three customizations on top of upstream master:
+**Lavendex** is a **private fork of SearXNG** that is never proposed
+upstream.  It is not affiliated with or endorsed by the SearXNG project.
+It carries three customizations on top of upstream master:
 
 1. **Custom UI** — theme patches (lavender Google-ish look, site names in
    results, query highlighting, custom logo/favicon), migrated from the old
@@ -191,7 +192,7 @@ itself) — the previous setup of mounting files into the stock image no
 longer applies:
 
 ```bash
-docker build -f container/Dockerfile -t <your-registry>/searxng-fork:latest .
+docker build -f container/Dockerfile -t <your-registry>/lavendex:latest .
 # or: point Dokploy at this repository and build from container/Dockerfile
 ```
 
@@ -199,9 +200,11 @@ Instance configuration (all of it stays **outside** this public repo —
 secrets live on the server):
 
 - `/etc/searxng/settings.yml` — as before (engines, weights, API keys,
-  engine tokens, `use_default_settings`, ...).  Add the fork plugins to the
-  `plugins:` section (remember: this section *replaces* the defaults, so
-  list the stock plugins you want as well):
+  engine tokens, `use_default_settings`, ...).  Set
+  `general.instance_name: "Lavendex"` — it drives the browser title and the
+  OpenSearch name.  Add the fork plugins to the `plugins:` section
+  (remember: this section *replaces* the defaults, so list the stock plugins
+  you want as well):
 
   ```yaml
   plugins:

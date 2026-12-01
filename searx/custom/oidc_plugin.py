@@ -205,7 +205,7 @@ def _http_json(
     form: bool = False,
 ) -> dict[str, Any]:
     """Tiny JSON HTTP client on the standard library (TLS verification on)."""
-    hdrs = {"Accept": "application/json", "User-Agent": "searxng-fork-oidc/1.0"}
+    hdrs = {"Accept": "application/json", "User-Agent": "lavendex-oidc/1.0"}
     if headers:
         hdrs.update(headers)
     body = None
