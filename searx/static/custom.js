@@ -76,6 +76,22 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  /* ---- 0b. footer links: a link that starts a wrapped line loses its "|" ----
+     Each link is an unbreakable .footer-link; the separator is its ::before
+     (see custom.css).  Mark the first link of every line so CSS can drop it. */
+  document.querySelectorAll('footer .footer-right p').forEach(function (p) {
+    var mark = function () {
+      var top = null;
+      p.querySelectorAll('.footer-link').forEach(function (link) {
+        var t = Math.round(link.getBoundingClientRect().top);
+        link.classList.toggle('line-start', t !== top);
+        top = t;
+      });
+    };
+    mark();
+    if (window.ResizeObserver) new ResizeObserver(mark).observe(p);
+  });
+
   /* ---- 1. rewrite the url line: site name + domain/path ---- */
   document.querySelectorAll('article.result .url_header').forEach(function (a) {
     var wrapper = a.querySelector('.url_wrapper');

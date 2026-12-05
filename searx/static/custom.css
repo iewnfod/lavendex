@@ -200,6 +200,36 @@ footer .footer-left {
 footer .footer-right {
   white-space: nowrap;
 }
+/* Each link sits in a .footer-link wrapper = one unbreakable unit: when the
+   row gets too narrow a WHOLE link moves to the next line, never half of one.
+   The "|" separator hangs in the gap in front of every link but the first.
+   custom.js marks the first link of every line with .line-start, which drops
+   its separator -- so a wrapped link never starts with a "|".
+   Without JS the rows stay left-aligned (see the mobile block below) and the
+   separator of a line-start link simply hangs outside the clipped p. */
+footer .footer-right p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1em;
+  row-gap: .35rem;
+  overflow: hidden;
+}
+footer .footer-link {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  position: relative;
+}
+footer .footer-link + .footer-link::before {
+  content: "|";
+  position: absolute;
+  inset-inline-end: 100%;
+  margin-inline-end: .35em;
+  pointer-events: none;
+}
+footer .footer-link.line-start::before {
+  content: none;
+}
 footer p { margin: 0; }
 
 /* the moved nav no longer floats at the top */
@@ -714,8 +744,18 @@ html, body {
     width: 100%;
   }
   footer .footer-right {
-    white-space: normal;
+    white-space: nowrap;
     width: 100%;
+  }
+  /* narrow screens: links wrap as whole units, centered, no leading "|"
+     (centering needs custom.js to mark the line starts; without JS the rows
+     stay left-aligned so the clipped separator does the same job) */
+  footer .footer-right p {
+    justify-content: center;
+    column-gap: 1.25em;
+  }
+  html.no-js footer .footer-right p {
+    justify-content: flex-start;
   }
   footer #links_on_top {
     flex-direction: column;
