@@ -894,12 +894,22 @@ input[type="search"]:focus {
   box-shadow: none !important;
 }
 
-/* .preferences_back is a plain wrapper; only the <a> inside is a button */
+/* .preferences_back is a plain wrapper; only the <a> inside is a button.
+   The links are floated next to each other and the template strips the
+   whitespace between them: the wrapper's inline-start margin is what keeps
+   the "Reset defaults" and "Back" buttons apart. */
 .preferences_back {
   background: none !important;
   border: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
+  margin-inline-start: .5rem !important;
+}
+
+/* tablet and below: upstream clears the floats, so the two links stack
+   vertically - the second one needs the same gap on top */
+@media (max-width: 79.75em) {
+  .preferences_back + .preferences_back { margin-block-start: .5rem !important; }
 }
 
 /* smooth transitions: search capsule glow + all buttons */
