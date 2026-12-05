@@ -219,6 +219,13 @@ footer #links_on_top a {
   margin: 2.5rem auto !important;
   background-size: contain !important;
 }
+/* mobile: the wordmark must not span the whole screen (38rem only caps
+   wide viewports; below ~780px the title would otherwise fill the row) */
+@media (max-width: 50em) {
+  .index .title {
+    max-width: 70%;
+  }
+}
 
 /* ---------- clear button matches the input background ---------- */
 #clear_search {
