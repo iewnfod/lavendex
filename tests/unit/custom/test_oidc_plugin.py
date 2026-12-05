@@ -2,12 +2,15 @@
 # pylint: disable=missing-module-docstring,disable=missing-class-docstring,invalid-name
 # pylint: disable=protected-access,import-outside-toplevel,reimported,redefined-outer-name
 
+import contextlib
 import urllib.parse
 
 import flask
 import flask_babel
 
+import searx.plugins
 from searx import favicons
+from searx.extended_types import sxng_request
 from searx.locales import locales_initialize
 from searx.preferences import Preferences
 from searx.plugins import PluginStorage
@@ -291,6 +294,113 @@ class TestPreferencesSync(CustomTestEnv):
             prefs.parse_dict({"language": "de"})
             prefs.save(flask.make_response(""))
         self.assertIsNone(self.db.load_prefs("sub-1"))
+
+
+class TestAccountPrefs(CustomTestEnv):
+    """The account record takes the role of the preference cookies.
+
+    Whatever a logged-in user saved last -- on any device -- is what every
+    device gets on its next request.  What upstream lets win over the
+    cookies keeps winning over the account: the arguments of the search URL
+    and a shared preferences link.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.app = flask.Flask(__name__)
+        self.app.secret_key = "test"
+        self.plugin = object.__new__(op.SXNGPlugin)  # pylint: disable=no-value-for-parameter
+        self.plugin.init(self.app)  # registers the before_request hook
+        self.db = userdb.get_db()
+        self.db.upsert("sub-1", email="u@x.com", name="U")
+
+    def tearDown(self) -> None:
+        from searx.preferences import Preferences
+
+        Preferences.validate_token = op._orig_validate_token
+        Preferences.save = op._orig_preferences_save
+        Preferences.parse_dict = op._orig_parse_dict
+        Preferences.parse_form = op._orig_parse_form
+        super().tearDown()
+
+    @staticmethod
+    def new_prefs() -> Preferences:
+        # built like in webapp.pre_request: with the real plugin set, so the
+        # plugin selection can be checked as well
+        return Preferences(['simple'], ['general'], {}, searx.plugins.STORAGE, None)
+
+    def save_on_device(self, **settings: str) -> None:
+        """Store ``settings`` in the account -- what "save" on a device does."""
+        prefs = self.new_prefs()
+        prefs.parse_dict(settings)
+        self.db.save_prefs("sub-1", prefs.get_as_url_params())
+
+    @contextlib.contextmanager
+    def request(self, path: str = '/', cookies: str | None = None, logged_in: bool = True):
+        """One request of a browser: the state webapp.pre_request leaves behind,
+        then the account hook; yields the request's preferences."""
+        prefs = self.new_prefs()
+        headers = {"Cookie": cookies} if cookies else {}
+        with self.app.test_request_context(path, headers=headers):
+            if logged_in:
+                flask.session["oidc_user"] = {"sub": "sub-1", "exp": 9999999999}
+            # webapp.pre_request: a shared link replaces everything, else the
+            # cookies come first and the (merged) arguments on top of them
+            form = dict(flask.request.form.items())
+            for key, value in flask.request.args.items():
+                form.setdefault(key, value)
+            if form.get("preferences"):
+                prefs.parse_encoded_data(form["preferences"])
+            else:
+                prefs.parse_dict(flask.request.cookies)
+                prefs.parse_dict(form)
+            sxng_request.preferences = prefs
+            sxng_request.form = form  # type: ignore  (read-only on flask.Request, like webapp.pre_request)
+            self.plugin._apply_account_prefs()  # pylint: disable=protected-access
+            yield prefs
+
+    def test_account_wins_over_local_cookies(self):
+        # the browser has its own cookies: saved before the login, or simply
+        # behind the last save made on another device
+        self.save_on_device(language="zh-CN", safesearch="2")
+        with self.request(cookies="language=de; safesearch=0") as prefs:
+            self.assertEqual(prefs.get_value("language"), "zh-CN")
+            self.assertEqual(prefs.get_value("safesearch"), 2)
+
+    def test_follows_the_next_save_of_another_device(self):
+        self.save_on_device(language="zh-CN")
+        with self.request(cookies="language=de") as prefs:
+            self.assertEqual(prefs.get_value("language"), "zh-CN")
+        self.save_on_device(language="ja")  # the other device saves again
+        with self.request(cookies="language=de") as prefs:
+            self.assertEqual(prefs.get_value("language"), "ja")
+
+    def test_url_arguments_win_over_the_account(self):
+        self.save_on_device(language="zh-CN")
+        with self.request("/search?q=x&language=ja") as prefs:
+            self.assertEqual(prefs.get_value("language"), "ja")
+
+    def test_shared_preferences_link_is_kept(self):
+        self.save_on_device(language="zh-CN")
+        link = self.new_prefs()
+        link.parse_dict({"language": "ja"})
+        with self.request(f"/?preferences={link.get_as_url_params()}") as prefs:
+            self.assertEqual(prefs.get_value("language"), "ja")
+
+    def test_local_cookies_stay_while_the_account_has_nothing_saved(self):
+        with self.request(cookies="language=de") as prefs:
+            self.assertEqual(prefs.get_value("language"), "de")
+
+    def test_anonymous_requests_are_untouched(self):
+        self.save_on_device(language="zh-CN")
+        with self.request(cookies="language=de", logged_in=False) as prefs:
+            self.assertEqual(prefs.get_value("language"), "de")
+
+    def test_plugins_follow_the_account(self):
+        plugin = next(p for p in searx.plugins.STORAGE if p.active)
+        self.save_on_device(disabled_plugins=plugin.id)
+        with self.request():
+            self.assertNotIn(plugin.id, sxng_request.user_plugins)
 
 
 class TestUserTokenLockdown(CustomTestEnv):

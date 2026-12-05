@@ -134,8 +134,9 @@ see §4).
   token in the session.
 - **Preferences sync**: saving preferences while logged in stores the
   serialized prefs in the user DB (on top of the normal browser cookie);
-  a logged-in request from a browser without preference cookies gets the
-  account's prefs seeded.  Local cookies always win over the stored prefs.
+  every request of a logged-in user applies the account's prefs again, so
+  the last save from any device is what all the devices use.  Search URL
+  arguments and shared preferences links still win over the account.
 - Graceful degradation: without `[oidc]` config the plugin logs a warning,
   search works, no login button is rendered, `/oauth/login` answers 503.
 
@@ -196,7 +197,7 @@ uv venv .venv && uv pip install -r requirements.txt -r requirements-dev.txt
          copy wraps upstream's fieldset in `{% if not oidc_tokens_admin_only
          %}`; port upstream markup changes into the wrapped branch.
    - [ ] **user_plugins copy**: `searx/custom/oidc_plugin.py`
-         (`_seed_account_prefs`) re-implements the small `user_plugins` block
+         (`_apply_account_prefs`) re-implements the small `user_plugins` block
          from `webapp.pre_request`; diff that block and keep the copy in sync.
    - [ ] **engine interfaces**: compare `searx/engines/serper.py` with a
          comparable upstream engine (e.g. `braveapi.py`) and

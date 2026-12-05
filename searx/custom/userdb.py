@@ -9,8 +9,9 @@ the stable *unique key* the SSO assigns to the user:
 - ``token_rights``: whether this user may use the token-protected engines
   (braveapi, serper, ...) without knowing the engine tokens; flipped on the
   admin page (:py:obj:`searx.custom.oidc_plugin`)
-- ``prefs``: the user's serialized SearXNG preferences (synced on every
-  "save preferences" of a logged-in user, restored on a fresh login)
+- ``prefs``: the user's serialized SearXNG preferences (updated on every
+  "save preferences" of a logged-in user and applied on every request of
+  that user -- this is what keeps the devices in sync)
 
 Who is an *administrator* is not stored in the DB: it is decided dynamically
 from the ``[authz] admins`` list in ``custom.toml`` so that changing the list

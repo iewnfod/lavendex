@@ -19,8 +19,9 @@ What the user system adds on top of a plain login:
   stored in the user DB and flipped on the admin page (``/custom/admin``).
 
 - **preferences in the cloud**: when a logged-in user saves their SearXNG
-  preferences, the serialized form is stored in the user DB and re-applied
-  whenever the user logs in on a device without local preference cookies.
+  preferences, the serialized form is stored in the user DB and applied on
+  every request of that user -- the account takes the role of the browser
+  cookies, so the last save from any device is what all the devices use.
 
 Routes
 ======
@@ -375,7 +376,7 @@ class SXNGPlugin(Plugin):
         app.add_url_rule("/oauth/callback", "oidc_callback", self._callback)
         app.add_url_rule("/oauth/logout", "oidc_logout", self._logout)
         app.add_url_rule("/custom/admin", "custom_admin", self._admin, methods=["GET", "POST"])
-        app.before_request(self._seed_account_prefs)
+        app.before_request(self._apply_account_prefs)
         app.jinja_env.globals["oidc_i18n"] = oidc_i18n
         # engine tokens become admin-only: the preferences form hides the
         # "engine tokens" field (see the preferences/tokens.html override)
@@ -569,45 +570,43 @@ class SXNGPlugin(Plugin):
 
     # -- preferences sync ----------------------------------------------------
 
-    def _seed_account_prefs(self) -> None:
-        """Apply the account's stored preferences when the browser has none.
+    def _apply_account_prefs(self) -> None:
+        """Apply the account's saved preferences on every request of a logged-in user.
+
+        The account record takes the role of the preference cookies: what was
+        saved last -- on any device -- is what every device gets, so the
+        devices stay in sync.  Upstream lets the arguments of the URL win
+        over the cookies (``/search?q=..&language=``); the same applies to
+        the account, therefore they are re-played on top of it.  A shared
+        preferences link (``?preferences=``) replaces the cookies as a whole
+        and is left alone.
 
         Runs after webapp's ``pre_request`` (plugin hooks are registered
         later), so the request's preferences were already built from the
-        cookies -- we only overwrite them if the user is logged in, has no
-        local preference cookies and the URL carries no ``preferences``
-        argument (shared-preference links must keep working).
+        cookies and the arguments -- only the cookie part is replaced.
         """
 
         try:
             user = _current_user()
             if not user:
                 return
-
-            # pylint: disable=import-outside-toplevel
-            from searx.extended_types import sxng_request
-
-            prefs = sxng_request.preferences
             if flask.request.args.get("preferences") or flask.request.form.get("preferences"):
                 return  # a shared preferences link is in use
-
-            # "does this browser know SearXNG preferences?" -- the cookies set
-            # by Preferences.save(); without any of them we assume a fresh
-            # device / cleared cookies and seed from the account.
-            has_local_prefs = any(
-                key in flask.request.cookies
-                for key in ("categories", "language", "locale", "autocomplete", "tokens", "method")
-            )
-            if has_local_prefs:
-                return
 
             # pylint: disable=import-outside-toplevel
             from searx.custom import userdb
 
             stored = userdb.get_db().load_prefs(user["sub"])
             if not stored:
-                return
+                return  # never saved while logged in: the local cookies stay
+
+            # pylint: disable=import-outside-toplevel
+            from searx.extended_types import sxng_request
+
+            prefs = sxng_request.preferences
             prefs.parse_encoded_data(stored)
+            prefs.parse_dict(sxng_request.form)
+
             # re-calculate the plugin set derived from the (now changed) prefs
             # -- this replicates webapp.pre_request's user_plugins block; if
             # upstream changes that logic, this copy needs a refresh (FORK.md
@@ -615,15 +614,15 @@ class SXNGPlugin(Plugin):
             # pylint: disable=import-outside-toplevel
             import searx.plugins
 
-            sxng_request.user_plugins = []  # type: ignore[union-attr]
+            sxng_request.user_plugins = []
             allowed = prefs.plugins.get_enabled()
             disabled = prefs.plugins.get_disabled()
             for plugin in searx.plugins.STORAGE:
                 if (plugin.id not in disabled) or plugin.id in allowed:
-                    sxng_request.user_plugins.append(plugin.id)  # type: ignore[union-attr]
-            log.debug("oidc: seeded preferences for sub=%s", user["sub"])
+                    sxng_request.user_plugins.append(plugin.id)
+            log.debug("oidc: account preferences of sub=%s applied", user["sub"])
         except Exception:  # pylint: disable=broad-exception-caught
-            log.exception("oidc: seeding account preferences failed")
+            log.exception("oidc: applying account preferences failed")
 
     # -- admin page (searx/custom/templates/simple/custom_admin.html) --------
 
