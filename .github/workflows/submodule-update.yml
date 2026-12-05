@@ -1,5 +1,5 @@
 ---
-name: Update why-no-site-names
+name: Update submodules
 
 # yamllint disable-line rule:truthy
 on:
@@ -28,6 +28,11 @@ jobs:
 
       - name: Update submodule
         run: |
+          # The shallow submodule clone of actions/checkout is single-branch: it only knows the
+          # remote-tracking ref of the default branch (main), but not of the branch tracked in
+          # .gitmodules (dist).  Fetch it first, or else --remote cannot resolve origin/dist.
+          git -C searx/custom/vendor/why-no-site-names fetch --depth=1 origin \
+            +refs/heads/dist:refs/remotes/origin/dist
           git submodule update --init --remote searx/custom/vendor/why-no-site-names
 
       - name: Commit and push
