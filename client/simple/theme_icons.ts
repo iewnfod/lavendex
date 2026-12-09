@@ -54,6 +54,7 @@ const simple_icons: IconSet[] = [
       leecher: "arrow-down.svg",
       location: "location-outline.svg",
       magnet: "magnet-outline.svg",
+      menu: "menu-outline.svg",
       "musical-notes": "musical-notes-outline.svg",
       "navigate-down": "chevron-down-outline.svg",
       "navigate-left": "chevron-back-outline.svg",

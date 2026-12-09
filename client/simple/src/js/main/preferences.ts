@@ -53,6 +53,14 @@ for (const engine of disableAllEngines) {
   listen("click", engine, () => toggleEngines(false, engineToggles));
 }
 
+// collapse the mobile sections menu (hamburger) when a section is selected
+listen("click", "form > .tabs > label", () => {
+  const toggle = document.querySelector<HTMLInputElement>("#pref-tabs-toggle");
+  if (toggle) {
+    toggle.checked = false;
+  }
+});
+
 listen("click", "#copy-hash", async function (this: HTMLElement) {
   const target = this.parentElement?.querySelector<HTMLPreElement>("pre");
   assertElement(target);

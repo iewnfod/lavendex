@@ -149,7 +149,11 @@
 
 {%- block content -%}
 
-  <h1>{{ _('Preferences') }}</h1>
+  <input type="checkbox" id="pref-tabs-toggle" aria-label="{{ _('Show the sections of the preferences') }}">{{- '' -}}
+  <div class="preferences-header">{{- '' -}}
+    <h1>{{ _('Preferences') }}</h1>
+    <label for="pref-tabs-toggle" class="tabs-toggle" title="{{ _('Sections') }}">{{- icon_big('menu') -}}</label>
+  </div>
 
   {%- if request.args.get('preferences_preview_only') == 'true' -%}
     <div class="dialog-warning-block">
@@ -168,7 +172,7 @@
 
     {{- tab_header('maintab', 'general', _('General'), True) -}}
     {%- if 'categories' not in locked_preferences -%}
-      <fieldset>
+      <fieldset class="categories-fieldset">
         <legend>{{- _('Default categories') -}}</legend>
         {% set display_tooltip = false %}
         {% include 'simple/categories.html' %}

@@ -233,3 +233,114 @@ table {
     .ltr-left(10em) !important;
   }
 }
+
+// header with the title and the (mobile only) hamburger to unfold the sections
+.preferences-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h1 {
+    margin: 0.2em 0;
+  }
+}
+
+// hide the checkbox of the hamburger itself; it is only needed on small
+// screens, where the labels of the sections (tabs) are folded into the menu.
+// the checkbox stays focusable so the menu can be used with the keyboard.
+#pref-tabs-toggle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.preferences-header .tabs-toggle {
+  display: none;
+}
+
+@media screen and (max-width: @phone) {
+  // hamburger button next to the title
+  .preferences-header .tabs-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    .rounded-corners;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-settings-tr-hover);
+    }
+  }
+
+  #pref-tabs-toggle:focus-visible ~ .preferences-header .tabs-toggle {
+    outline: 2px solid var(--color-categories-item-border-selected);
+  }
+
+  // the sections (tabs) are folded: show them only when the menu is unfolded
+  #pref-tabs-toggle:not(:checked) ~ form > .tabs > label {
+    display: none;
+  }
+
+  #pref-tabs-toggle:checked ~ form > .tabs > label {
+    margin: 0;
+    padding: 0.7em 0.5em;
+  }
+
+  // rows of a setting: the label on the left, the control on the right and
+  // the description below.  A <legend> does not take part in a flex or grid
+  // layout of its <fieldset> (it keeps its special rendering), so the row is
+  // built with floats -- just like the desktop layout does.
+  #main_preferences fieldset {
+    margin: 0;
+    padding: 0.6rem 0.5rem;
+
+    & + fieldset {
+      border-top: 1px solid var(--color-toolkit-tabs-section-border);
+    }
+
+    legend {
+      float: inline-start;
+      width: auto;
+      max-width: 55%;
+      margin: 0;
+      padding: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .value {
+      float: inline-end;
+      width: auto;
+      max-width: 42%;
+      margin: 0;
+
+      select,
+      input[type="text"] {
+        width: auto;
+        min-width: 6.5rem;
+        max-width: 100%;
+        margin: 0;
+      }
+    }
+
+    .description {
+      clear: both;
+      float: none;
+      width: auto;
+      margin: 0.3rem 0 0 0;
+      padding: 0;
+      font-size: 0.85rem;
+    }
+
+    // the categories are not a single "row": let the checkboxes wrap below
+    // the (floating) legend over the full width
+    &.categories-fieldset .search_categories {
+      clear: both;
+    }
+  }
+}
