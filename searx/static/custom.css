@@ -395,6 +395,20 @@ footer #links_on_top a span {
   }
 }
 
+/* center-alignment preference: style-center.less pins the logo column to
+   3rem with a higher-specificity selector (>= 79.75em), which would clip
+   the 9rem-wide wordmark above.  Widen that column to 9rem too and shrink
+   the leading "na" spacer by the same 6rem so the search column start
+   (and the centered #results below it) is left exactly where the 3rem
+   layout had it. */
+@media screen and (min-width: 79.75em) {
+  .center-alignment-yes #main_results #search_header {
+    grid-template-columns:
+      calc(50% - 10.5rem - var(--center-page-width) / 2)
+      9rem var(--center-page-width);
+  }
+}
+
 /* ============================================================
    v5: mobile layout fixes
    ============================================================ */
