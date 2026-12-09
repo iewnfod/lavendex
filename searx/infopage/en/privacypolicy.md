@@ -3,7 +3,7 @@
 Lavendex is a fork of [SearXNG](https://github.com/searxng/searxng) with a
 custom theme and some additional features.  The changes in this fork are not
 committed upstream, and there is no relation between the official SearXNG
-project and this fork.  The complete source code is available at the
+project and this fork. The complete source code is available at the
 [source repository](https://github.com/iewnfod/lavendex).
 
 ## What this fork adds
@@ -29,10 +29,10 @@ Same as vanilla SearXNG: **no personal data, no account**.  Your preferences
 live in your browser's cookies only.  There is no analytics, tracking or
 third-party script on this instance.
 
-### What is stored when you log in (SSO)?
+### What is stored when you log in?
 
-When you sign in via the SSO provider in the top-right corner, one user
-record is stored, containing:
+When you sign in via the SSO (Single Sign-On) provider in the top-right corner,
+one user record is stored, containing:
 
 - the identity fields the SSO provides (unique user identifier, e-mail,
   display name and avatar URL) -- nothing additional is collected;
@@ -43,16 +43,16 @@ record is stored, containing:
   extra authorization.
 
 **No search history is stored**, access logs are not attributed to users,
-and IPs are not correlated with devices.  You can ask an administrator to
+and IPs are not correlated with devices. You can ask an administrator to
 delete your user record at any time (the admin page offers deletion).
 
 ### Search result cache
 
-To reduce requests to the upstream search-engine APIs (they have quotas),
+To reduce requests to the upstream search-engine APIs (with quota limits),
 this instance caches search results server-side:
 
-- entries are keyed by **the query itself** and are **never tied to a user
-  identity**;
+- entries are keyed by **the query itself** and
+  are **never tied to a user identity**;
 - queries are not stored in readable form;
 - entries expire automatically after 30 minutes by default;
 - results of logged-in users and anonymous users live in separate cache

@@ -1,11 +1,11 @@
 # 关于 Lavendex
 
-Lavendex 是 [SearXNG](https://github.com/searxng/searxng) 的一个 fork，在
-原版基础上提供了定制主题和一些额外功能。本 fork 的改动不会提交到上游，
+Lavendex 是 [SearXNG](https://github.com/searxng/searxng) 的一个分叉，
+在原版基础上提供了定制主题和一些额外功能。本分叉的改动不会提交到上游，
 与官方 SearXNG 项目没有任何关系。完整源代码见
 [源代码仓库](https://github.com/iewnfod/lavendex)。
 
-## 本 fork 增加了什么
+## 本分叉增加了什么
 
 - **定制主题**：在 SearXNG 前端之上重新设计的界面（搜索页、结果页、
   偏好设置）。
@@ -22,13 +22,13 @@ Lavendex 是 [SearXNG](https://github.com/searxng/searxng) 的一个 fork，在
 
 ### 不登录时，我们记录什么？
 
-与官方 SearXNG 相同：**不记录任何个人身份数据，也没有账号**。你的偏好
+与官方 SearXNG 相同：**不记录任何个人身份数据**。你的偏好
 设置仅保存在你自己的浏览器 Cookie 中。本站不使用任何统计、埋点或第三方
 追踪脚本。
 
-### 登录（SSO）时，我们保存什么？
+### 登录时，我们保存什么？
 
-当你使用右上角的 SSO 登录时，本站会保存一条用户记录，包含：
+当你使用右上角的 SSO（单点登录）登录时，本站会保存一条用户记录，包含：
 
 - SSO 提供的用户唯一标识、邮箱、昵称与头像链接——本站不收集额外
   资料；
