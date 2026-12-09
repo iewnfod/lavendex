@@ -240,8 +240,9 @@ table {
   align-items: center;
   justify-content: space-between;
 
+  // same spacing to the logo above as on the admin page (h1 default margin)
   h1 {
-    margin: 0.2em 0;
+    margin: 0.67em 0;
   }
 }
 
@@ -337,10 +338,15 @@ table {
       font-size: 0.85rem;
     }
 
-    // the categories are not a single "row": let the checkboxes wrap below
-    // the (floating) legend over the full width
-    &.categories-fieldset .search_categories {
-      clear: both;
+    // the categories are not a single "row": the legend stays a plain
+    // heading on its own line and the checkboxes wrap below it (a floating
+    // legend inside a fieldset is not cleared reliably by all browsers)
+    &.categories-fieldset {
+      legend {
+        float: none;
+        width: 100%;
+        max-width: none;
+      }
     }
   }
 }
