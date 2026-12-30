@@ -103,6 +103,10 @@ jobs:
         run: make themes.all
 
   lockfile:
+    # fork: this repository carries its own workflow (submodule-update.yml)
+    # that is not part of upstream's generated actions.lock -- keep this
+    # condition on upstream merges
+    if: github.repository_owner == 'searxng'
     name: Actions lockfile
     runs-on: ubuntu-26.04
     steps:
