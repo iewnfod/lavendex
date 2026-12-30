@@ -1337,6 +1337,12 @@ engines:
       require_api_key: false
       results: JSON
 
+  - name: ibou
+    engine: ibou
+    shortcut: ib
+    disabled: true
+    inactive: true
+
   - name: iconify
     engine: iconify
     shortcut: ico
@@ -1468,7 +1474,6 @@ engines:
     engine: keenable
     shortcut: keen
     disabled: true
-    inactive: true
 
   - name: kozmonavt
     engine: xpath
@@ -1933,6 +1938,13 @@ engines:
       use_official_api: true
       require_api_key: false
       results: JSON
+
+  - name: parallelapi
+    engine: parallelapi
+    shortcut: par
+    api_key: ""
+    mode: fast
+    inactive: true
 
   - name: pdbe
     engine: pdbe
@@ -2545,6 +2557,8 @@ engines:
     content_xpath: ./td[2]/small
     categories: onions
     enable_http: true
+    # the onion server drops requests with the default (chrome) fingerprint
+    impersonate: firefox
     shortcut: tch
 
   # TubeArchivist is a self-hosted Youtube archivist software.
@@ -3305,6 +3319,27 @@ engines:
     disabled: true
     inactive: true
 
+  - name: yioop
+    engine: xpath
+    search_url: https://yioop.com/?q={query}&limit={pageno}&f=api
+    paging: true
+    first_page_num: 0
+    page_size: 10
+    categories: general
+    shortcut: yio
+    disabled: true
+    inactive: true
+    results_xpath: //div[@class='result']
+    url_xpath: ./h2/a/@href
+    title_xpath: ./h2/a
+    content_xpath: ./p
+    cookies:
+      yioopbiscuit: "something-that-looks-random"  # must be set, value doesn't matter
+    about:
+      website: https://yioop.com
+      description: "Open source PHP search engine"
+      results: HTML
+
   - name: zapmeta
     engine: xpath
     shortcut: zpm
@@ -3475,77 +3510,6 @@ engines:
 #    engine: doku
 #    shortcut: uw
 #    base_url: 'https://doc.ubuntu-fr.org'
-
-# Be careful when enabling this engine if you are
-# running a public instance. Do not expose any sensitive
-# information. You can restrict access by configuring a list
-# of access tokens under tokens.
-#  - name: git grep
-#    engine: command
-#    command: ['git', 'grep', '{{QUERY}}']
-#    shortcut: gg
-#    tokens: []
-#    disabled: true
-#    delimiter:
-#        chars: ':'
-#        keys: ['filepath', 'code']
-
-# Be careful when enabling this engine if you are
-# running a public instance. Do not expose any sensitive
-# information. You can restrict access by configuring a list
-# of access tokens under tokens.
-#  - name: locate
-#    engine: command
-#    command: ['locate', '{{QUERY}}']
-#    shortcut: loc
-#    tokens: []
-#    disabled: true
-#    delimiter:
-#        chars: ' '
-#        keys: ['line']
-
-# Be careful when enabling this engine if you are
-# running a public instance. Do not expose any sensitive
-# information. You can restrict access by configuring a list
-# of access tokens under tokens.
-#  - name: find
-#    engine: command
-#    command: ['find', '.', '-name', '{{QUERY}}']
-#    query_type: path
-#    shortcut: fnd
-#    tokens: []
-#    disabled: true
-#    delimiter:
-#        chars: ' '
-#        keys: ['line']
-
-# Be careful when enabling this engine if you are
-# running a public instance. Do not expose any sensitive
-# information. You can restrict access by configuring a list
-# of access tokens under tokens.
-#  - name: pattern search in files
-#    engine: command
-#    command: ['fgrep', '{{QUERY}}']
-#    shortcut: fgr
-#    tokens: []
-#    disabled: true
-#    delimiter:
-#        chars: ' '
-#        keys: ['line']
-
-# Be careful when enabling this engine if you are
-# running a public instance. Do not expose any sensitive
-# information. You can restrict access by configuring a list
-# of access tokens under tokens.
-#  - name: regex search in files
-#    engine: command
-#    command: ['grep', '{{QUERY}}']
-#    shortcut: gr
-#    tokens: []
-#    disabled: true
-#    delimiter:
-#        chars: ' '
-#        keys: ['line']
 
 doi_resolvers:
   oadoi.org: 'https://oadoi.org/'
