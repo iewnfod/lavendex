@@ -11,9 +11,9 @@ import flask
 import jinja2
 
 from searx.custom import TEMPLATES_DIR, cfg, install, site_names
+from tests import SearxTestCase
 
 from ._base import CustomTestEnv
-from tests import SearxTestCase
 
 # Miniature of the upstream site-names.json of the dist-all branch (the rule
 # order is the upstream order); two optional lists to tell them apart
