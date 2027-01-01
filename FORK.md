@@ -279,7 +279,18 @@ secrets live on the server):
 
   | Mount | Content |
   |---|---|
-  | `<data-dir>/` (`SEARXNG_CUSTOM_DATA_DIR`, default `/etc/searxng/custom-data`) | `users.db` (accounts + rights + prefs), `cache.db` (SQLite cache backend) |
+  | `/var/cache/searxng/` (the `core-data` volume in `container/docker-compose.yml`) | `custom-data/users.db` (accounts + rights + prefs), `custom-data/cache.db` (SQLite cache backend); relocate with `[general] data_dir` or `SEARXNG_CUSTOM_DATA_DIR` |
+
+  The default data dir is `/var/cache/searxng/custom-data` when that folder
+  exists (container), `<temp dir>/searxng-custom-data` otherwise -- never the
+  configuration folder.  **Instances deployed before this change** keep their
+  data in `core-config/custom-data/`; move it once:
+
+  ```sh
+  docker compose stop core
+  docker compose cp ./core-config/custom-data core:/var/cache/searxng/custom-data
+  docker compose start core
+  ```
 
 - **Valkey**: with `valkey:` configured in settings.yml the cache (and the
   limiter) use it automatically (`[cache] backend = "auto"`); without Valkey
@@ -326,5 +337,9 @@ uv pip install -r requirements.txt -r requirements-dev.txt
 .venv/bin/python -m nose2 -s tests/unit/custom   # fork tests only
 SEARXNG_SETTINGS_PATH=... .venv/bin/python -m searx.webapp   # local instance
 ```
+
+Outside a container there is no `/var/cache/searxng`: the local instance keeps
+its fork data (`users.db`, `cache.db`) in `<temp dir>/searxng-custom-data`
+(or wherever `SEARXNG_CUSTOM_DATA_DIR` / `[general] data_dir` points).
 
 Smoke test the cache: search twice and watch the `X-SXNG-Cache` header.

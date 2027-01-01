@@ -27,6 +27,7 @@ __all__ = ["CFG", "cfg_file", "data_dir", "load"]
 import copy
 import logging
 import os
+import tempfile
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -40,7 +41,7 @@ CFG: dict[str, dict[str, Any]] = {}
 
 DEFAULTS: dict[str, dict[str, Any]] = {
     "general": {
-        "data_dir": "",  # empty -> <folder of custom.toml>/custom-data
+        "data_dir": "",  # empty -> data_dir() default, see below
     },
     "cache": {
         "enabled": True,
@@ -107,12 +108,29 @@ def cfg_file() -> Path:
     return Path(folder) / "custom.toml"
 
 
+CONTAINER_DATA_PATH = Path("/var/cache/searxng")
+"""Data volume of the container image (``core-data`` in ``container/docker-compose.yml``)."""
+
+
 def data_dir() -> Path:
-    """Directory for mutable fork data (user DB, SQLite cache)."""
+    """Directory for mutable fork data (user DB, SQLite cache).
+
+    ``[general] data_dir`` (``custom.toml``) and the ``SEARXNG_CUSTOM_DATA_DIR``
+    environment variable override the location.  The default depends on where
+    SearXNG runs -- it is never the configuration folder (``/etc/searxng``):
+
+    - container: :py:obj:`CONTAINER_DATA_PATH` is mounted, the data goes to
+      ``/var/cache/searxng/custom-data`` (next to the upstream favicon cache)
+    - outside a container (development): ``<temp dir>/searxng-custom-data``,
+      the same idea as the favicon cache default (``/tmp/faviconcache.db``)
+
+    """
     override = CFG.get("general", {}).get("data_dir") or os.environ.get("SEARXNG_CUSTOM_DATA_DIR")
     if override:
         return Path(override)
-    return cfg_file().parent / "custom-data"
+    if CONTAINER_DATA_PATH.is_dir():
+        return CONTAINER_DATA_PATH / "custom-data"
+    return Path(tempfile.gettempdir()) / "searxng-custom-data"
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:

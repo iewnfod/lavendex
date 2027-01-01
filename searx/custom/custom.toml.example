@@ -6,9 +6,11 @@
 # Secrets are better injected via environment variables (see bottom).
 
 [general]
-# Directory for mutable fork data (user DB, SQLite cache).  Mount a volume
-# here in production!  Empty: <folder of this file>/custom-data
-# data_dir = "/usr/local/searxng/customdata"
+# Directory for mutable fork data (user DB, SQLite cache).  Leave it empty to
+# use the default: in the container /var/cache/searxng/custom-data (the
+# core-data volume), outside a container <temp dir>/searxng-custom-data.  If
+# you set your own path, mount a volume there!
+# data_dir = "/var/cache/searxng/custom-data"
 
 [cache]
 # Server-side cache of search results ("kernel level"): repeated searches are

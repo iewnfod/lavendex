@@ -3,6 +3,7 @@
 
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from searx.custom import cfg
 
@@ -59,6 +60,20 @@ class TestCfg(CustomTestEnv):
         other = tempfile.mkdtemp(prefix="sxng-custom-other-")
         self.write_cfg(f'[general]\ndata_dir = "{other}"')
         self.assertEqual(cfg.data_dir(), Path(other))
+
+    def test_data_dir_default_is_the_data_volume(self):
+        # in the container /var/cache/searxng exists (the core-data volume)
+        with self.env(SEARXNG_CUSTOM_DATA_DIR=""):
+            with mock.patch.object(type(cfg.CONTAINER_DATA_PATH), "is_dir", return_value=True):
+                self.assertEqual(cfg.data_dir(), Path("/var/cache/searxng/custom-data"))
+
+    def test_data_dir_default_outside_container(self):
+        # no /var/cache/searxng: the temp dir, never the config folder (/etc/searxng)
+        with self.env(SEARXNG_CUSTOM_DATA_DIR=""):
+            with mock.patch.object(type(cfg.CONTAINER_DATA_PATH), "is_dir", return_value=False):
+                default = cfg.data_dir()
+            self.assertEqual(default, Path(tempfile.gettempdir()) / "searxng-custom-data")
+            self.assertFalse(default.is_relative_to(Path(self.cfg_dir)))
 
     def test_site_names_lists_merge_into_the_defaults(self):
         self.write_cfg("""
