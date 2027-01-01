@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Build the site-names static files from the ``why-no-site-names`` submodule.
+
+The submodule (``searx/custom/vendor/why-no-site-names``) tracks the
+``dist-all`` branch of https://github.com/iewnfod/why-no-site-names: the data
+of the ``dist`` branch plus the optional lists (the files in the upstream
+``optional/`` directory; each one is a category in the data, named after the
+file, e.g. ``gray-software``).  Every rule of its ``site-names.json`` carries
+an ``optional`` flag that tells the two apart.
+
+From ``site-names.json`` these static files are rendered:
+
+- ``site-names.js`` -- every rule outside the optional lists, in the format
+  of the upstream ``searxng/site-names.js`` (``var SITE_NAMES = {...}``);
+  same data as the upstream ``dist`` branch
+- ``site-names-<list>.js`` -- one file per optional list, merging its entries
+  into ``SITE_NAMES`` (``Object.assign``)
+
+Which list files a page loads is an instance setting, ``[site_names]`` in
+``custom.toml`` (see :py:obj:`searx.custom.cfg`), resolved by
+:py:obj:`enabled_files`:
+
+.. code:: toml
+
+    [site_names]
+    optional = true        # master switch for the optional lists
+    optional_all = true    # every optional list, whatever they are
+    # optional_all = false -> only the lists switched on by name:
+    # [site_names.optional_lists]
+    # gray-software = true
+
+Data built before the upstream build published the flag has no ``optional``
+key in its rules; such rules count as optional when their category is in
+:py:obj:`FALLBACK_OPTIONAL_CATEGORIES`.
+
+This module only needs the standard library and does not import the ``searx``
+package, so it runs as a plain script inside the Docker build::
+
+    python3 searx/custom/site_names.py [--submodule DIR] [--out DIR]
+
+----
+
+"""
+
+from __future__ import annotations
+
+__all__ = [
+    "CORE_FILE",
+    "FALLBACK_OPTIONAL_CATEGORIES",
+    "OPTIONAL_PREFIX",
+    "OPTIONAL_SUFFIX",
+    "STATIC_DIR",
+    "SUBMODULE_DIR",
+    "SiteNamesError",
+    "available_optional",
+    "build",
+    "enabled_files",
+    "load_rules",
+    "main",
+    "optional_categories",
+    "optional_filename",
+    "render_core_js",
+    "render_list_js",
+]
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+from typing import Any
+
+log: logging.Logger = logging.getLogger("searx.custom.site_names")
+
+CORE_FILE = "site-names.js"
+"""Static file with every rule outside the optional lists (what every page loads)."""
+
+OPTIONAL_PREFIX = "site-names-"
+OPTIONAL_SUFFIX = ".js"
+"""Optional list ``<name>`` is rendered to ``site-names-<name>.js``."""
+
+FALLBACK_OPTIONAL_CATEGORIES = ("gray-software",)
+"""Categories taken for optional lists in data whose rules carry no ``optional`` flag."""
+
+SUBMODULE_DIR = Path(__file__).resolve().parent / "vendor" / "why-no-site-names"
+"""Checkout of the ``why-no-site-names`` submodule."""
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+"""Directory the rendered files are written to (``searx/static``)."""
+
+
+class SiteNamesError(ValueError):
+    """The submodule checkout cannot be turned into site-names data."""
+
+
+def load_rules(submodule: Path) -> tuple[list[dict[str, Any]], str]:
+    """Return the ``DOMAIN-SUFFIX`` rules of ``<submodule>/site-names.json`` and the data version.
+
+    Every returned rule gets a boolean ``optional`` key (see the module docstring).
+
+    Only a checkout of the ``dist-all`` branch is accepted: on the ``dist``
+    branch the optional lists are missing and ``[site_names]`` in
+    ``custom.toml`` would have no effect.
+    """
+    path = submodule / "site-names.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SiteNamesError(f"cannot read {path}: {exc}") from exc
+
+    meta: dict[str, Any] = data.get("meta", {})
+    if meta.get("includes_optional") is not True:
+        raise SiteNamesError(
+            f"{path}: meta.includes_optional is not true -- the submodule must track the dist-all branch"
+        )
+
+    rules: list[dict[str, Any]] = []
+    for rule in data.get("rules", []):
+        if rule.get("type") != "DOMAIN-SUFFIX":
+            continue
+        if "optional" not in rule:
+            rule["optional"] = rule.get("category") in FALLBACK_OPTIONAL_CATEGORIES
+        elif not isinstance(rule["optional"], bool):
+            raise SiteNamesError(
+                f"{path}: rule {rule.get('pattern')!r}: optional must be a boolean, got {rule['optional']!r}"
+            )
+        rules.append(rule)
+    return rules, str(meta.get("version", ""))
+
+
+def optional_categories(rules: list[dict[str, Any]]) -> list[str]:
+    """Names of the optional lists among ``rules`` (sorted)."""
+    return sorted({str(rule["category"]) for rule in rules if rule["optional"]})
+
+
+def _header(version: str, note: str) -> list[str]:
+    return [
+        "/* Generated by searx.custom.site_names from why-no-site-names -- do not edit by hand.",
+        f"   Source: https://github.com/iewnfod/why-no-site-names  (v{version})",
+        f"   Data: CC BY 4.0. {note}",
+        "",
+    ]
+
+
+def _object(groups: list[tuple[str, list[dict[str, Any]]]]) -> list[str]:
+    """Body of an object literal: one ``// <category>`` comment per group, a blank line
+    between groups, no comma after the last entry."""
+    lines = []
+    last_group = len(groups) - 1
+    for group_index, (category, group_rules) in enumerate(groups):
+        lines.append(f"  // {category}")
+        last_rule = len(group_rules) - 1
+        for rule_index, rule in enumerate(group_rules):
+            comma = "" if group_index == last_group and rule_index == last_rule else ","
+            pattern = json.dumps(rule["pattern"], ensure_ascii=False)
+            name = json.dumps(rule["name"], ensure_ascii=False)
+            lines.append(f"  {pattern}: {name}{comma}")
+        if group_index != last_group:
+            lines.append("")
+    return lines
+
+
+def render_core_js(rules: list[dict[str, Any]], version: str) -> str:
+    """Render every rule outside the optional lists in the format of the upstream ``searxng/site-names.js``.
+
+    The rules are grouped by category in order of first appearance and keep
+    their order inside the group; fed with ``site-names.json`` unchanged this
+    reproduces the output of the upstream build.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for rule in rules:
+        if not rule["optional"]:
+            groups.setdefault(str(rule["category"]), []).append(rule)
+    lines = [
+        *_header(version, "Domain suffix -> display name; longest suffix wins. */"),
+        "var SITE_NAMES = {",
+        *_object(list(groups.items())),
+        "};",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_list_js(rules: list[dict[str, Any]], version: str, category: str) -> str:
+    """Render the rules of one optional list: a file that merges them into ``SITE_NAMES``."""
+    group = [rule for rule in rules if rule["optional"] and rule["category"] == category]
+    lines = [
+        *_header(version, f'Optional list "{category}", merged into SITE_NAMES after {CORE_FILE}. */'),
+        "Object.assign(window.SITE_NAMES = window.SITE_NAMES || {}, {",
+        *_object([(category, group)]),
+        "});",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def optional_filename(category: str) -> str:
+    """Static file name of the optional list ``category``."""
+    return f"{OPTIONAL_PREFIX}{category}{OPTIONAL_SUFFIX}"
+
+
+def available_optional(static_dir: Path) -> list[str]:
+    """Names of the optional lists whose file is built in ``static_dir`` (sorted)."""
+    names = [
+        path.name[len(OPTIONAL_PREFIX) : -len(OPTIONAL_SUFFIX)]
+        for path in static_dir.glob(f"{OPTIONAL_PREFIX}*{OPTIONAL_SUFFIX}")
+    ]
+    return sorted(names)
+
+
+def build(submodule: Path = SUBMODULE_DIR, out_dir: Path = STATIC_DIR) -> list[Path]:
+    """Render the core file and one file per optional list into ``out_dir``.
+
+    Files of optional lists that are no longer in the data are removed.
+    Returns the written paths (sorted by name).
+    """
+    rules, version = load_rules(submodule)
+
+    for stale in out_dir.glob(f"{OPTIONAL_PREFIX}*{OPTIONAL_SUFFIX}*"):
+        stale.unlink()
+
+    core = out_dir / CORE_FILE
+    core.write_text(render_core_js(rules, version), encoding="utf-8")
+    written = [core]
+    for category in optional_categories(rules):
+        target = out_dir / optional_filename(category)
+        target.write_text(render_list_js(rules, version, category), encoding="utf-8")
+        written.append(target)
+    return sorted(written)
+
+
+def enabled_files(settings: dict[str, Any], static_dir: Path | None = None) -> list[str]:
+    """Optional list files a page loads, from the ``[site_names]`` section of ``custom.toml``.
+
+    - ``optional`` false: no optional list at all, whatever the other keys say
+    - ``optional`` true and ``optional_all`` true: every list built into ``static_dir``
+    - ``optional`` true and ``optional_all`` false: the lists switched on by
+      name in ``optional_lists`` (the key is the file name of the upstream
+      ``optional/<name>.txt``)
+
+    A name without a built file is logged and skipped; the result is sorted.
+    """
+    if not settings.get("optional"):
+        return []
+    if static_dir is None:
+        static_dir = STATIC_DIR
+    available = available_optional(static_dir)
+
+    if settings.get("optional_all"):
+        wanted = available
+    else:
+        lists = settings.get("optional_lists")
+        wanted = sorted(name for name, switched_on in lists.items() if switched_on) if isinstance(lists, dict) else []
+
+    enabled = []
+    for name in wanted:
+        if name not in available:
+            log.warning(
+                "no site-names file built for the optional list %r (built: %s)",
+                name,
+                ", ".join(available) or "none",
+            )
+            continue
+        enabled.append(optional_filename(name))
+
+    if not available:
+        log.warning("[site_names] optional = true, but no optional site-names file is built in %s", static_dir)
+    return enabled
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point: render the files into the static directory."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Render searx/static/site-names.js and one site-names-<list>.js per optional list "
+            "from the why-no-site-names submodule (dist-all branch)."
+        )
+    )
+    parser.add_argument(
+        "--submodule",
+        type=Path,
+        default=SUBMODULE_DIR,
+        help="checkout of the why-no-site-names submodule (default: the one in the repo)",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=STATIC_DIR,
+        help="output directory (default: searx/static)",
+    )
+    args = parser.parse_args(argv)
+    try:
+        written = build(args.submodule, args.out)
+    except (SiteNamesError, OSError) as exc:
+        print(f"site_names: {exc}", file=sys.stderr)
+        return 1
+    for path in written:
+        print(f"site_names: wrote {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

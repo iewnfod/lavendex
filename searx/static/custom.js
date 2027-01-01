@@ -1,11 +1,12 @@
 /* SearXNG custom: site names in results + query-term highlighting */
 
-/* SITE_NAMES comes from searx/static/site-names.js -- the data file built by
-   the why-no-site-names project, tracked as a git submodule under
-   searx/custom/vendor/ and copied into the static folder at build time
-   (`make site-names.sync` locally / the Docker build does it).  This script
-   tag sits above this file in base.html; the guard keeps custom.js working
-   (showing bare domains) when the file is missing. */
+/* SITE_NAMES comes from searx/static/site-names.js -- rendered at build time
+   from the why-no-site-names data (git submodule under searx/custom/vendor/,
+   `make site-names.sync` locally / the Docker build does it).  base.html may
+   load further site-names-<list>.js files after it, which merge optional
+   lists into SITE_NAMES ([site_names] in custom.toml).  Those script tags sit
+   above this file; the guard keeps custom.js working (showing bare domains)
+   when the file is missing. */
 if (typeof SITE_NAMES === "undefined") { var SITE_NAMES = {}; }
 
 function matchSiteName(domain) {

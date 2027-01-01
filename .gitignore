@@ -25,9 +25,9 @@ gh-pages/
 
 searx/version_frozen.py
 
-# fork: build artifact copied from the why-no-site-names submodule
+# fork: build artifacts rendered from the why-no-site-names submodule
 # (run `make site-names.sync`, or the Docker build does it for you)
-searx/static/site-names.js
+searx/static/site-names*.js
 
 .dir-locals.el
 

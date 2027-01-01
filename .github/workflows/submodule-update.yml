@@ -30,10 +30,12 @@ jobs:
         run: |
           # The shallow submodule clone of actions/checkout is single-branch: it only knows the
           # remote-tracking ref of the default branch (main), but not of the branch tracked in
-          # .gitmodules (dist).  Fetch it first, or else --remote cannot resolve origin/dist.
-          git -C searx/custom/vendor/why-no-site-names fetch --depth=1 origin \
-            +refs/heads/dist:refs/remotes/origin/dist
-          git submodule update --init --remote searx/custom/vendor/why-no-site-names
+          # .gitmodules (dist-all).  Fetch that branch first, or else --remote cannot resolve it.
+          sub="searx/custom/vendor/why-no-site-names"
+          branch="$(git config -f .gitmodules --get "submodule.${sub}.branch")"
+          git -C "$sub" fetch --depth=1 origin \
+            "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+          git submodule update --init --remote "$sub"
 
       - name: Commit and push
         env:

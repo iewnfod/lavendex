@@ -14,6 +14,8 @@ Modules
 - :py:obj:`searx.custom.cache_plugin` -- server-side cache of search results
 - :py:obj:`searx.custom.userdb` -- user database (SQLite)
 - :py:obj:`searx.custom.oidc_plugin` -- OIDC login, engine-token rights, admin page
+- :py:obj:`searx.custom.site_names` -- site-names static files (build) and the
+  optional lists a page loads
 
 Integration
 ===========
@@ -26,10 +28,12 @@ object has been created.  It wires the fork into the app:
   same name (upstream template files are never modified),
 
 The site-names data (``site-names.js``) is no longer served through a fork
-route: it is a build artifact copied from the ``why-no-site-names`` git
-submodule (``searx/custom/vendor/``, ``dist`` branch) into
-``searx/static/`` at build time and served by WhiteNoise like any other
-static file.
+route: it is a build artifact rendered from the ``why-no-site-names`` git
+submodule (``searx/custom/vendor/``, ``dist-all`` branch) into
+``searx/static/`` at build time (see :py:obj:`searx.custom.site_names`) and
+served by WhiteNoise like any other static file.  :py:obj:`install` registers
+the optional list files a page loads on top of it as the Jinja global
+``site_names_optional`` (``[site_names]`` in ``custom.toml``).
 
 The plugins themselves are regular SearXNG plugins and are activated by the
 instance's ``settings.yml``:
@@ -52,7 +56,7 @@ from pathlib import Path
 import flask
 import jinja2
 
-from searx.custom import cfg
+from searx.custom import cfg, site_names
 
 __all__ = ["install", "TEMPLATES_DIR"]
 
@@ -77,9 +81,26 @@ def install(app: flask.Flask) -> None:
 
     _install_template_override(app)
     _install_template_fallbacks(app)
+    _install_site_names(app)
     _install_info_pages()
 
     log.info("searx.custom installed (template override dir: %s)", TEMPLATES_DIR)
+
+
+def _install_site_names(app: flask.Flask) -> None:
+    """Register the optional site-names files a page loads.
+
+    ``[site_names]`` in ``custom.toml`` decides which of the built
+    ``site-names-<list>.js`` files ``simple/base.html`` loads after
+    ``site-names.js`` (see :py:obj:`searx.custom.site_names.enabled_files`).
+    The value is fixed per process: a change of the setting needs a restart,
+    like the other fork settings.
+    """
+
+    settings = cfg.CFG.get("site_names")
+    app.jinja_env.globals["site_names_optional"] = site_names.enabled_files(
+        settings if isinstance(settings, dict) else {}
+    )
 
 
 def _install_template_fallbacks(app: flask.Flask) -> None:

@@ -10,7 +10,8 @@
 
   Fork patches on top of upstream:
 
-  1. inject custom.css / site-names.js (runtime asset route) / custom.js
+  1. inject custom.css / site-names.js (+ the optional site-names-<list>.js
+     files chosen by [site_names] in custom.toml) / custom.js
   2. show the "oauth=denied" hint in the error box (searx.custom.oidc_plugin)
   3. point the favicon links at the fork's img/custom-favicon.png
   4. footer layout: one line, .footer-left text + .footer-right links,
@@ -47,10 +48,15 @@
   {% block head %}
   <link title="{{ instance_name }}" type="application/opensearchdescription+xml" rel="search" href="{{ opensearch_url }}">
   {% endblock %}
-  {#- fork patch 1: custom stylesheet, site names (static asset, synced from
-      the why-no-site-names submodule at build time), custom JS -#}
+  {#- fork patch 1: custom stylesheet, site names (static files rendered from
+      the why-no-site-names submodule at build time; the optional
+       site-names-<list>.js files are chosen by [site_names] in custom.toml),
+       custom JS -#}
   <link rel="stylesheet" href="{{ url_for('static', filename='custom.css') }}?v=25" type="text/css">
-  <script src="{{ url_for('static', filename='site-names.js') }}?v=5"></script>
+  <script src="{{ url_for('static', filename='site-names.js') }}?v=6"></script>
+  {% for list_file in site_names_optional %}
+  <script src="{{ url_for('static', filename=list_file) }}?v=6"></script>
+  {% endfor %}
   <script src="{{ url_for('static', filename='custom.js') }}?v=9"></script>
   {#- fork patch 3: fork favicon files (upstream file names stay untouched) -#}
   <link rel="icon" href="{{ url_for('static', filename='img/custom-favicon.png') }}" sizes="any">

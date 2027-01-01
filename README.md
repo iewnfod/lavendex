@@ -22,6 +22,7 @@ In this way, users do not need to copy their settings across devices, and the in
 ### Website Name
 
 This fork uses [why-no-site-names](https://github.com/iewnfod/why-no-site-names) to get human readable site names instead of raw URLs.
+The optional lists of that data (currently the "gray-software" list) are off by default; switch them on in `custom.toml` with `[site_names] optional = true` (see [FORK.md](./FORK.md)).
 
 ## Deploy
 

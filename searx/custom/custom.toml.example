@@ -55,6 +55,18 @@ admins = []                # e.g. ["me@example.com"]
 [userdb]
 # path = ""                # empty: <data_dir>/users.db
 
+[site_names]
+# Site names shown instead of raw URLs.  The upstream data (why-no-site-names)
+# ships optional lists that are left out by default -- currently the
+# "gray-software" list (cracked-software / piracy / drive-by-download sites;
+# assess the legal situation in your jurisdiction before enabling it).
+optional = false          # master switch for the optional lists
+optional_all = false      # true -> every optional list, whatever they are
+# optional_all = false -> only the lists switched on by name; the key is the
+# file name of the upstream optional/<name>.txt:
+# [site_names.optional_lists]
+# gray-software = true
+
 # ---------------------------------------------------------------------------
 # Environment variables that override the file (prefer these for secrets in
 # container deployments):

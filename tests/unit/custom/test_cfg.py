@@ -59,3 +59,16 @@ class TestCfg(CustomTestEnv):
         other = tempfile.mkdtemp(prefix="sxng-custom-other-")
         self.write_cfg(f'[general]\ndata_dir = "{other}"')
         self.assertEqual(cfg.data_dir(), Path(other))
+
+    def test_site_names_lists_merge_into_the_defaults(self):
+        self.write_cfg("""
+            [site_names]
+            optional = true
+
+            [site_names.optional_lists]
+            gray-software = true
+            """)
+        self.assertEqual(
+            cfg.CFG["site_names"],
+            {"optional": True, "optional_all": False, "optional_lists": {"gray-software": True}},
+        )

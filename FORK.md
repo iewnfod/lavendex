@@ -30,7 +30,7 @@ All fork code lives in places upstream will never touch:
 | Flask integration | **2 lines** in `searx/webapp.py` (`searx.custom.install(app)`), marked with `# --- iex-custom: ...` | only if upstream rewrites that exact spot; resolution = keep the lines |
 | Template override | `searx/custom/templates/simple/base.html`, `preferences/tokens.html` + `custom_admin.html`, injected via a Jinja `ChoiceLoader` | upstream template files stay untouched |
 | Static assets | `searx/static/custom.css`, `custom.js`, `themes/simple/img/custom-*.png`, `search-logo.png` (new file names) | none (upstream has no such files) |
-| Site-names data | `searx/custom/vendor/why-no-site-names/` (git submodule, `dist` branch) → `searx/static/site-names.js` (build artifact, gitignored) | none (upstream has no such paths) |
+| Site-names data | `searx/custom/vendor/why-no-site-names/` (git submodule, `dist-all` branch) → `searx/static/site-names.js` + `searx/static/site-names-<list>.js` (build artifacts, gitignored) | none (upstream has no such paths) |
 | Custom engines | `searx/engines/serper.py`, `searx/engines/braveapi_patched.py` (new files) | only if upstream ever adds files with the same names |
 | Runtime patches | monkey-patches of `Preferences.validate_token` and `Preferences.save` (installed at runtime by the plugin) | none (no source file is modified) |
 | Feature switches | instance `settings.yml` (`plugins:` section, new FQNs `searx.custom.*`) | none (deployment config, not in this repo) |
@@ -64,8 +64,9 @@ searx/custom/
 ├── cache_plugin.py    the search result cache plugin
 ├── userdb.py          user database (SQLiteAppl): sub, email, token_rights, prefs
 ├── oidc_plugin.py     OIDC login, token rights, admin page, prefs sync
+├── site_names.py      site-names static files: build script + [site_names] switch
 ├── custom.toml.example
-├── vendor/why-no-site-names/   git submodule (dist branch): site-names data
+├── vendor/why-no-site-names/   git submodule (dist-all branch): site-names data
 └── templates/simple/
     ├── base.html      upstream base.html + 4 fork patches (see file header)
     ├── preferences/tokens.html  upstream markup, hidden while the OIDC plugin is active
@@ -146,17 +147,30 @@ see §4).
   + four patches, all listed in the file header.  `custom.css` /
   `custom.js` are plain additional assets; the DOM they rely on is produced
   by the patched `base.html`.
-- `site-names.js` is a **build artifact**: the data comes from the
+- The site-names files are **build artifacts**: the data comes from the
   [why-no-site-names] project, tracked as a git submodule
-  (`searx/custom/vendor/why-no-site-names`, `dist` branch -- CI-built data,
-  including a ready-made `searxng/site-names.js`).  The Docker build (and
-  `make site-names.sync` locally) copies it to `searx/static/site-names.js`,
-  where WhiteNoise serves it like any other static file; the file is
-  gitignored.  `custom.js` degrades silently (bare domains) when it is absent.
+  (`searx/custom/vendor/why-no-site-names`, `dist-all` branch -- CI-built
+  data including every optional list).  The Docker build (and
+  `make site-names.sync` locally) runs `searx/custom/site_names.py`, which
+  renders `searx/static/site-names.js` (everything except the optional
+  lists, i.e. the `dist` data) and one `searx/static/site-names-<list>.js`
+  per optional list; WhiteNoise serves them like any other static file, the
+  files are gitignored.  `custom.js` degrades silently (bare domains) when
+  they are absent.
+- **Optional lists** (`[site_names]` in `custom.toml`): `optional` is the
+  master switch, `optional_all = true` loads every built list (the `dist-all`
+  data), otherwise only the lists named in `[site_names.optional_lists]`
+  (key = file name of the upstream `optional/<name>.txt`) are loaded on top
+  of `site-names.js`.  Off by default; the only list today is
+  `gray-software` (cracked-software / piracy sites -- check the legal
+  situation in your jurisdiction before enabling it).  The setting is read
+  once at start, like the other fork settings: restart after changing it.
 - **Updating the data**: `git submodule update --remote
   searx/custom/vendor/why-no-site-names`, commit the new submodule pointer,
-  bump the `?v=` on the `<script>` tag in the override `base.html`, rebuild.
-  The data is CC BY 4.0 (attribution kept in NOTICE.md).
+  bump the `?v=` on the `<script>` tags in the override `base.html`, rebuild.
+  The build refuses data of the `dist` branch (no optional lists in it): the
+  submodule has to stay on `dist-all`.  The data is CC BY 4.0 (attribution
+  kept in NOTICE.md).
 
 [why-no-site-names]: https://github.com/iewnfod/why-no-site-names
 
@@ -179,7 +193,7 @@ Expected conflicts — there are only two places that can conflict at all:
 After the merge:
 
 ```bash
-# 1. run the tests (46 fork tests + the whole upstream suite)
+# 1. run the tests (102 fork tests + the whole upstream suite)
 uv venv .venv && uv pip install -r requirements.txt -r requirements-dev.txt
 .venv/bin/python -m nose2 -s tests/unit
 ```
@@ -253,6 +267,13 @@ secrets live on the server):
   `searx/custom/custom.toml.example`.  For secrets prefer the environment
   variables (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
   `OIDC_REDIRECT_URI`, `SEARXNG_CUSTOM_DATA_DIR`).
+- Optional site-names lists -- `[site_names]` in `custom.toml`, off by
+  default (see §3.3):
+  ```toml
+  [site_names]
+  optional = true        # master switch
+  optional_all = true    # every list; or per list: [site_names.optional_lists] gray-software = true
+  ```
 
 - **Volumes to mount** (persistence):
 

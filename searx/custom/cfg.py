@@ -78,6 +78,13 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "userdb": {
         "path": "",  # empty -> <data_dir>/users.db
     },
+    "site_names": {
+        # Optional site-names lists (the upstream optional/ data, i.e. the
+        # dist-all branch instead of dist) -- see searx.custom.site_names
+        "optional": False,  # master switch
+        "optional_all": False,  # true -> every optional list, whatever they are
+        "optional_lists": {},  # optional_all = false -> only these: "<file name of optional/<name>.txt>": true
+    },
 }
 
 _ENV_OVERRIDES: tuple[tuple[str, str, str], ...] = (
@@ -143,6 +150,11 @@ def load() -> dict[str, dict[str, Any]]:
 
     # normalize common user input
     cfg["oidc"]["issuer"] = str(cfg["oidc"].get("issuer") or "").rstrip("/")
+    if not isinstance(cfg["site_names"].get("optional_lists"), dict):
+        log.warning(
+            "searx.custom: [site_names] optional_lists must be a table ([site_names.optional_lists]) -- ignoring it"
+        )
+        cfg["site_names"]["optional_lists"] = {}
 
     globals()['CFG'] = cfg
     return cfg
